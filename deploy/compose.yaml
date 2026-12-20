@@ -1,0 +1,230 @@
+# SMS backend: the parts of Supabase the platform uses, with Authentik as the only identity provider.
+#
+#   db        supabase/postgres (Postgres 17 + the roles/schemas the other services expect)
+#   rest      PostgREST: the database as a REST API, row-level security per user
+#   realtime  live updates (postgres_changes / broadcast / presence)
+#   storage   file uploads (local disk backend)
+#   api       our own service: newsletters (SMTP, BCC), Authentik user management
+#
+# Deliberately NOT included: Supabase Auth (GoTrue: Authentik issues the tokens), the Kong/Envoy
+# gateway (Caddy routes /rest/v1, /realtime/v1, /storage/v1), Studio, analytics, imgproxy,
+# edge functions. Every service verifies the Authentik access token against JWT_JWKS, which holds
+# Authentik's public key plus our own symmetric key (for the anon/service-role keys).
+#
+# All ports are bound to 127.0.0.1; Caddy is the only public entry point. Memory is capped per
+# service so this stack can't starve the others on the same host.
+# project name: "sms-dev" for the development stack; a second installation (beta) sets COMPOSE_PROJECT_NAME, its own ports
+# (DB_PORT, REST_PORT, ...) and API_IMAGE in its .env, see README "Several installations on one host"
+name: ${COMPOSE_PROJECT_NAME:-sms-dev}
+
+x-db-env: &db-env
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  POSTGRES_DB: postgres
+
+services:
+  db:
+    image: supabase/postgres:17.12.0.006
+    restart: unless-stopped
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:${DB_PORT:-54322}:5432"
+    volumes:
+      - ./db/init/98-authentik-auth.sql:/docker-entrypoint-initdb.d/migrations/98-authentik-auth.sql:ro
+      - ./db/init/99-realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - ./db/init/99-roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./db/init/99-jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - db-data:/var/lib/postgresql/data
+      - db-config:/etc/postgresql-custom
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD:?missing in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: 3600
+      DB_PASSWORD_AUTHENTICATOR: ${DB_PASSWORD_AUTHENTICATOR:-}
+      DB_PASSWORD_STORAGE: ${DB_PASSWORD_STORAGE:-}
+      DB_PASSWORD_AUTH: ${DB_PASSWORD_AUTH:-}
+      DB_PASSWORD_PGBOUNCER: ${DB_PASSWORD_PGBOUNCER:-}
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal",
+              "-c", "shared_buffers=128MB", "-c", "max_connections=60"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      # the very first start runs all of the image's init scripts and migrations
+      start_period: 120s
+
+  rest:
+    image: postgrest/postgrest:v16.8
+    restart: unless-stopped
+    mem_limit: 192m
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${REST_PORT:-8130}:3000"
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${DB_PASSWORD_AUTHENTICATOR:-${POSTGRES_PASSWORD}}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public,storage
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_DB_EXTRA_SEARCH_PATH: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_JWKS:?missing in .env}
+      # only tokens made for this installation (Authentik: the client id; our service keys carry it too)
+      PGRST_JWT_AUD: ${OIDC_CLIENT_ID:-sms-dev}
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+      PGRST_ADMIN_SERVER_PORT: 3001
+
+  realtime:
+    image: supabase/realtime:v2.190.9
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${REALTIME_PORT:-8131}:4000"
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:?missing in .env}
+      API_JWT_SECRET: ${JWT_SECRET:?missing in .env}
+      API_JWT_JWKS: ${JWT_JWKS}
+      SECRET_KEY_BASE: ${REALTIME_SECRET_KEY_BASE:?missing in .env}
+      METRICS_JWT_SECRET: ${JWT_SECRET}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      # one tenant, "realtime-dev"; realtime reads the tenant from the Host header's first label,
+      # which Caddy sets accordingly
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+      DISABLE_HEALTHCHECK_LOGGING: "true"
+
+  storage:
+    image: supabase/storage-api:v1.109.0
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on:
+      db: { condition: service_healthy }
+      rest: { condition: service_started }
+    ports:
+      - "127.0.0.1:${STORAGE_PORT:-8132}:5000"
+    volumes:
+      - storage-data:/var/lib/storage
+    environment:
+      ANON_KEY: ${ANON_KEY:?missing in .env}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY:?missing in .env}
+      POSTGREST_URL: http://rest:3000
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      JWT_JWKS: ${JWT_JWKS}
+      DATABASE_URL: postgres://supabase_storage_admin:${DB_PASSWORD_STORAGE:-${POSTGRES_PASSWORD}}@db:5432/postgres
+      STORAGE_PUBLIC_URL: ${PUBLIC_URL:?missing in .env}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+      FILE_SIZE_LIMIT: 52428800
+      # file: on this server (volume storage-data); s3: through the gateway (rclone), which keeps the files wherever the app says
+      # (Verwaltung → Organisation → Speicher: this server, S3, Nextcloud, Google Drive); deploy/storage-gateway.sh switches
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-file}
+      GLOBAL_S3_BUCKET: ${STORAGE_S3_BUCKET:-stub}
+      GLOBAL_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-}
+      GLOBAL_S3_FORCE_PATH_STYLE: "true"
+      AWS_ACCESS_KEY_ID: ${GATEWAY_S3_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${GATEWAY_S3_SECRET:-}
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: stub
+      REGION: local
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+
+
+  gateway:
+    # the S3 server in front of the files (rclone): Storage always talks to it; sms-api tells it where the files live (this server's
+    # volume, S3, Nextcloud/WebDAV, Google Drive) through the remote control API, which only this stack can reach. Credentials stay in memory
+    # (the config file is a tmpfs). Only with the profile `gateway` (deploy/storage-gateway.sh migrate sets it).
+    image: rclone/rclone:1.76.1
+    profiles: [gateway]
+    restart: unless-stopped
+    mem_limit: 256m
+    entrypoint: ["rclone"]
+    command: >-
+      rcd --rc-addr :5572 --rc-user ${GATEWAY_RC_USER:-} --rc-pass ${GATEWAY_RC_PASS:-}
+      --config /config/rclone.conf --cache-dir /cache
+    tmpfs:
+      - /config:size=1m
+    volumes:
+      - gateway-data:/data
+      - gateway-cache:/cache
+
+  api:
+    # server-side tasks: sending newsletters, managing Authentik logins (src in ./api)
+    build:
+      context: ./api
+      # build with deploy/build-api.sh to stamp version and commit
+      args:
+        SMS_VERSION: ${SMS_VERSION:-}
+        SMS_COMMIT: ${SMS_COMMIT:-}
+    image: ${API_IMAGE:-sms-api:dev}
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${API_PORT:-8133}:3000"
+    environment:
+      DATABASE_URL: postgres://authenticator:${DB_PASSWORD_AUTHENTICATOR:-${POSTGRES_PASSWORD}}@db:5432/postgres
+      OIDC_ISSUER: ${OIDC_ISSUER:?missing in .env}
+      # the access token's audience: the provider's client id (sms-dev; sms-beta for the beta)
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-sms-dev}
+      PUBLIC_URL: ${PUBLIC_URL:?missing in .env}
+      SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      STORAGE_URL: http://storage:5000
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-file}
+      STORAGE_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-}
+      # the gateway's remote control (set by storage-gateway.sh); empty = the app cannot choose where files live
+      GATEWAY_URL: ${GATEWAY_URL:-}
+      # only for tests with stand-in servers on the stack's network: lets the storage target point to internal addresses (#243)
+      STORAGE_ALLOW_PRIVATE_TARGETS: ${STORAGE_ALLOW_PRIVATE_TARGETS:-}
+      GATEWAY_RC_USER: ${GATEWAY_RC_USER:-}
+      GATEWAY_RC_PASS: ${GATEWAY_RC_PASS:-}
+      GATEWAY_S3_KEY: ${GATEWAY_S3_KEY:-}
+      GATEWAY_S3_SECRET: ${GATEWAY_S3_SECRET:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Authentik service account (sms-platform-dev; sms-platform-beta) (created by sms-admin.py provision)
+      AUTHENTIK_URL: ${AUTHENTIK_URL:-}
+      AUTHENTIK_API_TOKEN: ${AUTHENTIK_API_TOKEN:-}
+      # the Authentik flow invitations lead into (default sms-invitation; the beta has its own that also grants app access)
+      AUTHENTIK_INVITATION_FLOW: ${AUTHENTIK_INVITATION_FLOW:-sms-dev-invitation}
+      # the Authentik group that lets a login open this installation's app; approving a registration, giving a role and linking
+      # a login to a member add it (both values come from sms.config.yaml, written to .env by `sms-admin.py provision`)
+      AUTHENTIK_ACCESS_GROUP: ${AUTHENTIK_ACCESS_GROUP:-}
+      AUTHENTIK_PENDING_GROUP: ${AUTHENTIK_PENDING_GROUP:-Pending Approval}
+      AUTHENTIK_REGISTRATION_FLOW: ${AUTHENTIK_REGISTRATION_FLOW:-enrollment-approval}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # true: work out recipients and mark mails as sent, but send nothing (development)
+      MAIL_DRY_RUN: ${MAIL_DRY_RUN:-true}
+      # the SMTP settings above are the fallback; organizations set their own in the app (Verwaltung → Organisation → Mail),
+      # the password encrypted with this key
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
+      # health and bank data are stored encrypted with this key (docs/privacy.md); keep a copy outside the server,
+      # without it they are lost. DATA_KEY_OLD: previous keys (comma-separated) until `sms-admin.py seal` re-encrypted everything
+      DATA_KEY: ${DATA_KEY:?missing in .env}
+      DATA_KEY_OLD: ${DATA_KEY_OLD:-}
+volumes:
+  gateway-data:
+  gateway-cache:
+  db-data:
+  db-config:
+  storage-data:

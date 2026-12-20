@@ -1,0 +1,167 @@
+# SMS platform configuration. Copy to sms.config.yaml (git-ignored) and apply with
+#     python3 sms-admin.py provision
+# Running it again is safe: it updates what changed and leaves everything else alone.
+# What the tool does with each part is noted below; afterwards most of it can also be changed in
+# the app (organization admins), which then is the place to keep it.
+
+platform:
+  title: SMS                         # short name in the app bar and on the login page
+  public_url: https://sms.example.org
+  deployment:                        # shown under Einstellungen > Über diese Installation
+    name: sms
+    stage: production                # development, staging or production
+  authentik:
+    url: https://auth.example.org
+    client_id: sms                  # the OIDC provider's client id
+    # Name of the Authentik group that grants a role. {org} = short_name, {role} = role name.
+    # Groups are recognized by their attributes, not their names, so renaming is safe.
+    role_group_name: "SMS {org}: {role}"
+    # Further Authentik groups the app may fill and empty (e.g. access to other applications). The group of
+    # registrations waiting for approval, "Pending Approval", is always managed.
+    # managed_groups: ["Fermate Admins"]
+    # The Authentik group the application is bound to (it lets a login open this installation's app). Approving a registration,
+    # giving a role and linking a login to a member add people to it, so none of that needs a visit to Authentik. Invited logins
+    # get it from the invitation flow. Leave it out when everybody with an Authentik account may open the app.
+    # access_group: "SMS Beta Nutzer"
+    # The installation's own service account (default sms-platform) and invitation flow (default sms-invitation); several
+    # installations on one Authentik each have their own, see README "Several installations on one host".
+    # service_account: sms-platform
+    # invitation_flow: sms-invitation
+    # The installation's own registration flow and the group its new registrations wait in (default: the flow and the group
+    # "Pending Approval" that every Authentik application shares, so each installation would see the others' registrations).
+    # Blueprints: sms-<name>-enrollment.yaml (flow, group; the login gate keeps groups marked sms.pending out).
+    # registration_flow: sms-beta-registrierung
+    # pending_group: "SMS Beta Wartend"
+
+organizations:
+  - slug: beispielstamm             # lowercase, used in URLs and in the login token
+    name: Pfadfinderstamm Beispiel
+    short_name: Beispielstamm
+    member_number_start: 1          # first member number; existing numbers are never changed
+
+    settings:
+      app_title: Mitgliederverwaltung
+      # theme colors for the app (Vuetify); dark is used in dark mode
+      branding:
+        primary: "#1e4d8c"
+        primary_dark: "#7aa7e0"
+        logo: https://example.org/logo.svg
+      # newsletters: who they are sent from (the SMTP account must be allowed to send as these)
+      mail_senders:
+        - key: newsletter
+          name: Pfadfinderstamm Beispiel
+          address: info@example.org
+
+    # Roles are granted by Authentik group membership (one group per role, created here).
+    # Permissions, per area read and/or write (write includes read): persons, health, bank, groups,
+    # registrations, awards, faces (people on photos), mails (+ mails.approve) as <area>.read / <area>.write; events.write,
+    # ledger.read / ledger.write (Kassenbuch) + ledger.approve (second signature), galleries.write, fundsachen.write (all members see these areas anyway); org.admin; all.
+    # Group leaders need no role: leading a group (in the app) lets you see and manage its members.
+    # Health data and emergency contacts: only roles with health.read/health.write see them for everyone (give it to as few as possible,
+    # e.g. the Stammesleitung). Group leaders see their groups' data without a role; for trips the Stammesleitung names people at the event.
+    # Roles removed here are deleted in the app; their Authentik groups are kept (members stay).
+    # color palette: every color field in the app offers these; a field stores "pal-<key>". dark is optional
+    # (the app derives a lighter one). Colors added in the app (Verwaltung → Organisation → Farben) are kept.
+    colors:
+      - { key: red, name: Rot, light: "#F44336", dark: "#EF5350" }
+      - { key: red-darken-4, name: Dunkelrot, light: "#B71C1C", dark: "#E57373" }
+      - { key: orange, name: Orange, light: "#FF9800", dark: "#FFA726" }
+      - { key: green, name: Grün, light: "#4CAF50", dark: "#66BB6A" }
+      - { key: blue, name: Blau, light: "#2196F3", dark: "#64B5F6" }
+      - { key: blue-darken-4, name: Dunkelblau, light: "#0D47A1", dark: "#64B5F6" }
+      - { key: indigo, name: Indigo, light: "#3F51B5", dark: "#7986CB" }
+
+    roles:
+      - key: admin
+        name: Administration
+        color: contrast
+        permissions: [all]
+      - key: leitung
+        name: Stammesleitung
+        color: pal-red
+        permissions: [org.admin, persons.write, health.write, groups.write, events.write, registrations.write, awards.write, faces.write, mails.write, mails.approve, fundsachen.write, galleries.write, feed.write, media.read, attendance.read, fees.read, lists.write, announcements.write, documents.write, signatures.read, ledger.read, ledger.approve]
+      - key: kasse
+        name: Kasse
+        color: pal-green
+        permissions: [persons.read, bank.write, registrations.write, fees.write, lists.write, ledger.write]
+      - key: pruefer
+        name: Kassenprüfung
+        color: pal-blue
+        permissions: [ledger.read]
+      - key: helfer
+        name: Helfer
+        color: pal-orange
+        permissions: [ledger.submit]
+      - key: entwickler
+        name: Entwickler
+        color: pal-indigo
+        permissions: [tickets.write]
+
+    # Auszeichnungen: each track is a Halstuch (kind: halstuch, default; its color) or a pin (kind: nadel; the color is the ribbon),
+    # its stages have a badge color (bronze, silver, gold are in the palette) and optionally years (shown only); awarded in the app
+    # by leaders of the member's groups and roles with awards.write. Tracks and stages added in the app stay when this is applied again.
+    awards:
+      - key: orange
+        name: Oranges Halstuch
+        color: pal-orange
+        stages:
+          - { key: jungwolf, name: Jungwolf, badge: pal-red }
+          - { key: sternwolf, name: Sternwolf, badge: pal-blue }
+          - { key: stammwolf, name: Stammwolf, badge: pal-green }
+      - key: blau
+        name: Blaues Halstuch
+        color: pal-blue
+        stages:
+          - { key: jungpfadfinder, name: Jungpfadfinder, badge: pal-red }
+          - { key: pfadfinder, name: Pfadfinder, badge: pal-blue }
+          - { key: experte, name: Experte, badge: pal-green }
+      - key: rot
+        name: Rotes Halstuch
+        color: pal-red
+        stages:
+          - { key: rover, name: Rover, badge: pal-red }
+      # example of another kind of award (music club):
+      # - key: musikverein
+      #   name: Musikverein
+      #   kind: nadel
+      #   color: pal-red
+      #   stages:
+      #     - { key: bronze, name: Bronzenadel, badge: pal-bronze, years: 5 }
+      #     - { key: silber, name: Silbernadel, badge: pal-silver, years: 10 }
+      #     - { key: gold, name: Goldnadel, badge: pal-gold, years: 20 }
+
+    # kinds of groups, each with a color used for chips everywhere
+    group_kinds:
+      - { key: woelflinge, name: Wölflinge, color: pal-orange }
+      # contains: only for placeholder data (sms_seed.py): one Trupp holds all Sippen
+      - { key: trupp, name: Trupp, color: pal-indigo, contains: sippe }
+      - { key: sippe, name: Sippe, color: pal-blue-darken-4 }
+
+    # extra member fields. general: visible like the rest of the member record;
+    # health: guardians, group leaders and persons.health; bank: guardians and finance.
+    # types: text, textarea, number, date, boolean, select (with options), email, tel
+    # Fields removed here are hidden, their stored values are kept.
+    fields:
+      general: []
+      health:
+        - { key: allergies, label: Allergien, type: textarea }
+        - { key: diet, label: Ernährung, type: select, options: [keine Einschränkung, vegetarisch, vegan] }
+      bank:
+        - { key: iban, label: IBAN, required: true }
+
+    calendars:
+      - { key: termine, name: Termine, description: Alle Termine des Stammes }
+      # visibility: groups = only the groups assigned to the calendar (and their families) see it; assign them
+      # in the app (Verwaltung > Organisation > Kalender) or with `calendar: <key>` on a group of the initial tree
+      # - { key: intern, name: Intern, visibility: groups }
+
+    # initial group tree, only used while the organization has no groups yet
+    groups:
+      - name: Pfadfinderstamm Beispiel
+        children:
+          - { name: Wölflingsmeute, kind: woelflinge }
+          - name: Trupp Habicht
+            kind: trupp
+            children:
+              - { name: Sippe Adler, kind: sippe }
+              - { name: Sippe Luchs, kind: sippe }

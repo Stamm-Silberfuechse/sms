@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "vue.volar",
+    "esbenp.prettier-vscode",
+    "attilabuti.vscode-mjml",
+    "dbaeumer.vscode-eslint",
+    "editorconfig.editorconfig",
+    "bierner.color-info",
+  ]
+}

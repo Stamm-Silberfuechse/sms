@@ -1,0 +1,68 @@
+.font-Quicksand {
+  font-family: 'Quicksand', sans-serif !important;
+}
+
+/* Borel, historic class name; only for the app bar title (see design skill) */
+.font-nistra {
+  font-family: 'Borel', cursive !important;
+}
+
+.heading {
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2rem);
+  line-height: 1.2;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+/* a field stays as high as it is when a neighbor in the row is taller (hint or error text below it): the spare room goes below, not into the field */
+.v-input--horizontal {
+  grid-template-rows: max-content max-content;
+  align-content: start;
+}
+
+/* forms: one column on phones, two from 600px; .full spans both; consistent gaps everywhere */
+.form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 600px) {
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.form-grid > .full {
+  grid-column: 1 / -1;
+}
+
+.form-section-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  margin: 8px 0 -4px;
+}
+
+/* pages share one maximum width (v-container max-width 1400); text that reads badly when wide gets a column inside it */
+.reading-column {
+  max-width: 720px;
+}
+
+.form-column {
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+/* the browser's time fields are two pixels higher than the others */
+.v-field input[type='time'] {
+  height: 2.5rem;
+  min-height: 0;
+}
+
+.v-field input[type='time']::-webkit-calendar-picker-indicator {
+  margin: 0;
+  padding: 0;
+}

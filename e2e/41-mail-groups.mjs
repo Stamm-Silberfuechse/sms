@@ -1,0 +1,25 @@
+// Mail: the group choice shows the group colors and the tree indentation (#194).
+import { chromium } from 'playwright'
+import { accounts, APP, check, finish, shot, signIn } from './lib.mjs'
+
+const browser = await chromium.launch()
+const { page } = await signIn(browser, accounts.fr)
+await page.goto(APP + '/mails/neu')
+await page.locator('.v-select:has(label:text("An Gruppen")) .v-field').click()
+const items = page.locator('.v-overlay--active .v-list-item')
+await items.first().waitFor()
+const pads = await items.evaluateAll(els => els.map(e => Number.parseInt(getComputedStyle(e).paddingInlineStart)))
+check(Math.max(...pads) > Math.min(...pads), 'the list is indented like the group tree', pads.join(','))
+await shot(page, 'mail-groups-list')
+await page.locator('.v-overlay--active .v-list-item:has-text("Meute")').first().click()
+await page.locator('.v-overlay--active .v-list-item:has-text("Sippe")').first().click()
+await page.keyboard.press('Escape')
+const chips = page.locator('.v-select:has(label:text("An Gruppen")) .v-chip')
+check(await chips.count() === 2, 'two chips for two groups', String(await chips.count()))
+const colors = await chips.evaluateAll(els => els.map(e => getComputedStyle(e).backgroundColor))
+check(colors.every(c => c !== 'rgba(0, 0, 0, 0)'), 'the chips are colored', colors.join(' | '))
+await chips.first().locator('.v-chip__close').click()
+check(await chips.count() === 1, 'a chip can be removed')
+await shot(page, 'mail-groups')
+await browser.close()
+finish()

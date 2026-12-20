@@ -1,0 +1,249 @@
+// Health and bank data, diet/allergies/answers of registrations: stored encrypted (vault.js), read and written only here.
+// Rows are read as the user, so row-level security decides who sees what; there is deliberately no endpoint that
+// decrypts a value it is handed. Every read that returns something is logged (Verwaltung → Protokoll).
+//   POST /api/sensitive/persons                 {org, ids?, sections?, purpose?}   health/bank of persons
+//   PUT  /api/sensitive/persons/:id/:section    {data}                              save a section
+//   POST /api/sensitive/registrations           {event, purpose?}                  diet, allergies, answers
+//   POST /api/sensitive/exported                {org, purpose, rows, sections}      log an export with such columns
+//   GET  /api/privacy/persons/:id/export        everything about a person (Art. 15), as far as the user may see it
+//   GET  /api/privacy/me/export                 everything about the own login and the persons it acts for
+//   GET  /api/privacy/status?org=               encryption status for Verwaltung → Datenschutz (org.admin)
+import { HttpError, requirePermission } from '../errors.js'
+import { context, openObject, sealObject } from '../vault.js'
+
+const SECTIONS = ['health', 'bank']
+const SECTION_NAMES = { health: 'Gesundheitsdaten', bank: 'Bankdaten' }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const MAX_VALUE = 4000
+
+const purposeOf = body => String(body?.purpose ?? '').trim().slice(0, 80)
+
+/** diet, allergies and answers of registration rows, decrypted */
+export function openRegistration (vault, r) {
+  const one = (field, section, key) => {
+    if (!r[field]) {
+      return ''
+    }
+    try {
+      return vault.open(r[field], context(r.organization_id, section, key))
+    } catch {
+      return null
+    }
+  }
+  return {
+    diet: one('diet', 'health', 'diet'),
+    allergies: one('allergies', 'health', 'allergies'),
+    answers: openObject(vault, r.answers, { org: r.organization_id, section: 'answers' }).values,
+  }
+}
+
+/** seals what a public registration stores */
+export function sealRegistration (vault, org, p) {
+  return {
+    diet: p.diet ? vault.seal(p.diet, context(org, 'health', 'diet')) : '',
+    allergies: p.allergies ? vault.seal(p.allergies, context(org, 'health', 'allergies')) : '',
+    answers: sealObject(vault, p.answers ?? {}, { org, section: 'answers' }),
+  }
+}
+
+/** a person_export() document with its encrypted parts opened */
+export function openExport (vault, doc) {
+  if (!doc) {
+    return doc
+  }
+  const org = doc.person.organization_id
+  return {
+    ...doc,
+    details: Object.fromEntries(doc.details.map(d => [d.section, openObject(vault, d.data, { org, section: d.section }).values])),
+    registrations: doc.registrations.map(r => ({ ...r, ...openRegistration(vault, { ...r, organization_id: org }) })),
+  }
+}
+
+export default async function sensitive (app, { db, vault }) {
+  function needVault () {
+    if (!vault.configured) {
+      throw new HttpError(503, 'Der Schlüssel für vertrauliche Daten fehlt auf dem Server (DATA_KEY).')
+    }
+  }
+
+  app.get('/api/privacy/status', async req => {
+    const org = req.query.org
+    await requirePermission(db, req.claims, org, 'org.admin')
+    const [counts] = await db.asService(tx => tx`
+      select (select count(*)::int from public.person_details where organization_id = ${org}) as details,
+             (select count(*)::int from public.event_registrations where organization_id = ${org}
+                and (diet <> '' or allergies <> '' or answers <> '{}'::jsonb)) as registrations,
+             (select count(*)::int from public.sepa_runs where organization_id = ${org}) as sepa_runs,
+             (select count(*)::int from public.registration_signatures where organization_id = ${org}) as signatures,
+             (select count(*)::int from public.person_files where organization_id = ${org}) as documents,
+             (select count(*)::int from public.person_details where organization_id = ${org} and not app.is_sealed_object(data))
+             + (select count(*)::int from public.event_registrations where organization_id = ${org}
+                and not (app.is_sealed(diet) and app.is_sealed(allergies) and app.is_sealed_object(answers)))
+             + (select count(*)::int from public.sepa_runs where organization_id = ${org} and not app.is_sealed(xml)) as clear,
+             (select bool_and(convalidated) from pg_catalog.pg_constraint where conname = 'sealed') as enforced`)
+    return { key: vault.configured ? vault.keyId : null, ...counts }
+  })
+
+  app.post('/api/sensitive/persons', async req => {
+    needVault()
+    const b = req.body ?? {}
+    const ids = Array.isArray(b.ids) ? b.ids.filter(id => UUID.test(id)) : null
+    const sections = (Array.isArray(b.sections) ? b.sections : SECTIONS).filter(s => SECTIONS.includes(s))
+    if (!UUID.test(b.org ?? '') || sections.length === 0 || (ids && ids.length > 5000)) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
+    }
+    const rows = await db.asUser(req.claims, tx => tx`
+      select d.person_id, d.section::text as section, d.data, p.first_name, p.last_name
+      from public.person_details d join public.persons p on p.id = d.person_id
+      where d.organization_id = ${b.org} and d.section::text = any (${sections})
+        and (${ids}::uuid[] is null or d.person_id = any (${ids}::uuid[]))`)
+    const persons = {}
+    let unreadable = 0
+    for (const r of rows) {
+      const opened = openObject(vault, r.data, { org: b.org, section: r.section })
+      unreadable += opened.unreadable.length
+      persons[r.person_id] ??= {}
+      persons[r.person_id][r.section] = opened.values
+    }
+    const read = rows.filter(r => Object.keys(r.data ?? {}).length > 0)
+    if (read.length > 0) {
+      const people = new Set(read.map(r => r.person_id))
+      const what = [...new Set(read.map(r => SECTION_NAMES[r.section]))].join(' und ')
+      const single = people.size === 1 ? read[0] : null
+      await db.logEvent(b.org, req.claims.sub, 'sensitive.read', 'privacy',
+        single ? `${what}: ${single.first_name} ${single.last_name}` : `${what} von ${people.size} Personen`,
+        { purpose: purposeOf(b), persons: people.size }, single ? { person_id: single.person_id } : {})
+    }
+    if (unreadable > 0) {
+      req.log.warn({ unreadable }, 'sensitive values that cannot be decrypted (DATA_KEY changed?)')
+    }
+    return { persons, unreadable }
+  })
+
+  app.put('/api/sensitive/persons/:id/:section', async req => {
+    needVault()
+    const { id, section } = req.params
+    const values = req.body?.data
+    if (!UUID.test(id) || !SECTIONS.includes(section) || !values || typeof values !== 'object' || Array.isArray(values)) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
+    }
+    if (Object.values(values).some(v => JSON.stringify(v ?? '').length > MAX_VALUE)) {
+      throw new HttpError(400, 'Ein Eintrag ist zu lang.')
+    }
+    return db.asUser(req.claims, async tx => {
+      const [person] = await tx`select organization_id from public.persons where id = ${id}`
+      if (!person) {
+        throw new HttpError(404, 'Diese Person gibt es nicht.')
+      }
+      const org = person.organization_id
+      const fields = new Set((await tx`select key from public.field_definitions
+        where organization_id = ${org} and section = ${section}::public.field_section and active`).map(f => f.key))
+      const [current] = await tx`select data from public.person_details where person_id = ${id} and section = ${section}::public.field_section`
+      const previous = current?.data ?? {}
+      // only configured fields; values of fields no longer configured stay as they are
+      const known = Object.fromEntries(Object.entries(values).filter(([k]) => fields.has(k)))
+      const kept = Object.fromEntries(Object.entries(previous).filter(([k]) => !fields.has(k)))
+      const data = { ...kept, ...sealObject(vault, known, { org, section, previous }) }
+      const saved = await tx`
+        insert into public.person_details (organization_id, person_id, section, data)
+        values (${org}, ${id}, ${section}::public.field_section, ${tx.json(data)})
+        on conflict (person_id, section) do update set data = excluded.data
+        returning person_id`
+      if (saved.length === 0) {
+        throw new HttpError(403, 'Dafür fehlt dir die Berechtigung.')
+      }
+      return { ok: true, data: openObject(vault, data, { org, section }).values }
+    })
+  })
+
+  app.post('/api/sensitive/registrations', async req => {
+    needVault()
+    const b = req.body ?? {}
+    if (!UUID.test(b.event ?? '')) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
+    }
+    const rows = await db.asUser(req.claims, tx => tx`
+      select r.id, r.organization_id, r.diet, r.allergies, r.answers, e.title
+      from public.event_registrations r join public.events e on e.id = r.event_id
+      where r.event_id = ${b.event}`)
+    const registrations = Object.fromEntries(rows.map(r => [r.id, openRegistration(vault, r)]))
+    const withHealth = rows.filter(r => r.diet || r.allergies)
+    if (withHealth.length > 0) {
+      await db.logEvent(withHealth[0].organization_id, req.claims.sub, 'sensitive.read', 'privacy',
+        `Ernährung/Allergien der Anmeldungen: ${withHealth[0].title}`,
+        { purpose: purposeOf(b), registrations: withHealth.length }, { event_id: b.event })
+    }
+    return { registrations }
+  })
+
+  app.post('/api/sensitive/exported', async req => {
+    const b = req.body ?? {}
+    const sections = (Array.isArray(b.sections) ? b.sections : []).filter(s => SECTIONS.includes(s))
+    if (!UUID.test(b.org ?? '') || sections.length === 0) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
+    }
+    const [{ member }] = await db.asUser(req.claims, tx => tx`select app.is_member(${b.org}::uuid) as member`)
+    if (!member) {
+      throw new HttpError(403, 'Dafür fehlt dir die Berechtigung.')
+    }
+    await db.logEvent(b.org, req.claims.sub, 'sensitive.export', 'privacy',
+      `Export mit ${sections.map(s => SECTION_NAMES[s]).join(' und ')}: ${purposeOf(b) || 'Liste'}`,
+      { purpose: purposeOf(b), rows: Number(b.rows) || 0, format: String(b.format ?? '').slice(0, 10) })
+    return { ok: true }
+  })
+
+  app.get('/api/privacy/persons/:id/export', async (req, reply) => {
+    needVault()
+    if (!UUID.test(req.params.id)) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
+    }
+    const doc = await db.asUser(req.claims, async tx => {
+      const [{ allowed }] = await tx`select exists (select 1 from public.persons p
+        where p.id = ${req.params.id} and (app.can(p.organization_id, 'persons.write') or app.can_act_for(p.id))) as allowed`
+      if (!allowed) {
+        throw new HttpError(403, 'Eine Datenauskunft gibt es für die eigene Familie und für die Mitgliederverwaltung.')
+      }
+      return (await tx`select public.person_export(${req.params.id}::uuid) as doc`)[0].doc
+    })
+    const result = openExport(vault, doc)
+    await db.logEvent(doc.person.organization_id, req.claims.sub, 'privacy.export', 'privacy',
+      `Datenauskunft: ${doc.person.first_name} ${doc.person.last_name}`, {}, { person_id: req.params.id })
+    const slug = `${doc.person.first_name}-${doc.person.last_name}`.normalize('NFKD').replaceAll(/[^\w-]+/g, '').toLowerCase()
+    reply.header('content-disposition', `attachment; filename="datenauskunft-${slug}.json"`)
+    return { format: 'sms-datenauskunft/1', created_at: new Date().toISOString(), ...result }
+  })
+
+  app.get('/api/privacy/me/export', async (req, reply) => {
+    needVault()
+    const me = req.claims.sub
+    const own = await db.asUser(req.claims, async tx => {
+      const ids = (await tx`select id from public.persons p where app.can_act_for(p.id)`).map(r => r.id)
+      const persons = []
+      for (const id of ids) {
+        persons.push((await tx`select public.person_export(${id}::uuid) as doc`)[0].doc)
+      }
+      return { persons }
+    })
+    const account = await db.asService(async tx => ({
+      account: (await tx`select id, email, name, last_seen_at from public.accounts where id = ${me}`)[0] ?? null,
+      preferences: await tx`select key, enabled, updated_at from public.account_preferences where account_id = ${me}`,
+      devices: await tx`select user_agent, created_at, last_used_at from public.push_subscriptions where account_id = ${me}`,
+      feed_subscriptions: await tx`select e.title, s.created_at from public.feed_subscriptions s
+        join public.events e on e.id = s.event_id where s.account_id = ${me}`,
+      posts: await tx`select e.title as event, p.body, p.created_at from public.event_posts p
+        join public.events e on e.id = p.event_id where p.author_account = ${me}`,
+      registrations_submitted: await tx`select e.title as event, s.contact_name, s.contact_email, s.contact_phone, s.comment,
+        s.health_consent_at, s.created_at from public.registration_submissions s join public.events e on e.id = s.event_id
+        where s.account_id = ${me}`,
+      logins_log: await tx`select at, action, details from public.login_log where account_id = ${me} order by at`,
+      activity: await tx`select at, action, area from public.activity_log where by = ${me} order by at`,
+    }))
+    reply.header('content-disposition', 'attachment; filename="meine-daten.json"')
+    return {
+      format: 'sms-datenauskunft/1',
+      created_at: new Date().toISOString(),
+      ...account,
+      persons: own.persons.map(d => openExport(vault, d)),
+    }
+  })
+}

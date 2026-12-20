@@ -1,0 +1,108 @@
+# SMS invitations: the platform (service account sms-platform-dev) creates an invitation with the
+# person's email and name as fixed data and hands out the link
+#   https://auth.example.org/if/flow/sms-invitation/?itoken=<invitation uuid>
+# The person only sets a password; the user is created by this flow (internal, no "Pending
+# Approval": an admin invited them), then logged in. The platform links the login to the member
+# record on the first sign-in (matching the invited email).
+# Why invitations and not users created through the API: creating users would let the service
+# account also put them into arbitrary non-superuser groups (Authentik only guards superuser
+# groups), e.g. "Fermate Admins". With invitations it needs no user-write permission at all.
+version: 1
+metadata:
+  name: SMS invitation (enrollment)
+  labels:
+    blueprints.goauthentik.io/description: Enrollment by invitation for the SMS member platform
+entries:
+  - model: authentik_flows.flow
+    id: flow
+    identifiers:
+      slug: sms-invitation
+    attrs:
+      name: SMS-Einladung
+      title: Willkommen beim Silberfuchs-Management-System
+      designation: enrollment
+      authentication: require_unauthenticated
+
+  - model: authentik_stages_invitation.invitationstage
+    id: stage-invitation
+    identifiers:
+      name: sms-invitation-stage
+    attrs:
+      continue_flow_without_invitation: false
+
+  - model: authentik_stages_prompt.prompt
+    id: field-notice
+    identifiers:
+      name: sms-invitation-field-notice
+    attrs:
+      field_key: invitation_notice
+      label: Hinweis
+      type: alert_info
+      required: false
+      # alert boxes show initial_value (placeholder is ignored for them)
+      initial_value: Für dich wurde ein Zugang angelegt. Leg jetzt nur noch dein Passwort fest.
+      placeholder_expression: false
+      initial_value_expression: false
+      order: -1
+  - model: authentik_stages_prompt.prompt
+    id: field-email
+    identifiers:
+      name: sms-invitation-field-email
+    attrs:
+      field_key: email
+      label: E-Mail
+      type: text_read_only
+      required: false
+      initial_value: return prompt_context.get("email", "")
+      initial_value_expression: true
+      placeholder_expression: false
+      order: 0
+
+  - model: authentik_stages_prompt.promptstage
+    id: stage-prompt
+    identifiers:
+      name: sms-invitation-prompt
+    attrs:
+      fields:
+        - !KeyOf field-notice
+        - !KeyOf field-email
+        - !Find [authentik_stages_prompt.prompt, [name, enrollment-approval-field-password]]
+        - !Find [authentik_stages_prompt.prompt, [name, enrollment-approval-field-password-repeat]]
+
+  - model: authentik_stages_user_write.userwritestage
+    id: stage-user-write
+    identifiers:
+      name: sms-invitation-user-write
+    attrs:
+      user_creation_mode: always_create
+      create_users_as_inactive: false
+      user_type: internal
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf stage-invitation
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf stage-prompt
+      order: 20
+  - model: authentik_flows.flowstagebinding
+    id: binding-user-write
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf stage-user-write
+      order: 30
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+      order: 40
+
+  # usernames are the email, as everywhere else (policy from enrollment-admin-approval.yaml)
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf binding-user-write
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, enrollment-approval-username-from-email]]
+      order: 0

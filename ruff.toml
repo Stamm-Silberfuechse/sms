@@ -1,0 +1,22 @@
+# Python lint and format (deploy tools, test helpers, placeholder data): `ruff check` and `ruff format --check`
+line-length = 130
+target-version = "py311"
+extend-exclude = ["node_modules", "dist"]
+
+[lint]
+# errors, warnings, pyflakes, imports, bugbear, pyupgrade, simplify, comprehensions, return/raise hygiene
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RET", "RSE", "PIE", "PL", "RUF", "S"]
+ignore = [
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004",  # command line tools: long functions and literal numbers are fine
+  "S603", "S607",  # subprocess with fixed commands (docker, psql) is the point of these tools
+  "S311",          # random for placeholder data, not for secrets (secrets module is used there)
+  "S310",          # urlopen: the URLs come from our own config and .env (Authentik, storage), never from users
+  "S608",          # SQL text for psql (no bind parameters there): values go through literal()/sql_text() quoting
+]
+
+[format]
+quote-style = "single"
+
+[lint.per-file-ignores]
+# the changelog is German and uses the en dash in its headings
+"scripts/*changelog*.py" = ["RUF001", "RUF002"]

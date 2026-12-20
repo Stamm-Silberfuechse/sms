@@ -1,0 +1,298 @@
+<template>
+  <v-form ref="form" class="pa-4 pa-sm-6" @submit.prevent="save">
+    <v-alert
+      v-if="loaded && !server.configured"
+      class="mb-4"
+      density="compact"
+      type="info"
+      variant="tonal"
+    >
+      Noch kein eigener Mailserver: Mails gehen über die Einstellungen des Servers
+      ({{ fallback.host || 'keiner eingetragen' }}{{ fallback.dry_run ? ', Testmodus' : '' }}).
+    </v-alert>
+
+    <div class="form-grid">
+      <div class="form-section-title full">Absender</div>
+
+      <div class="full text-medium-emphasis text-body-small mt-n2">
+        Unter diesen Namen und Adressen gehen Rundmails raus; der erste Absender schickt auch Einladungen und Anmeldebestätigungen.
+        Der Mailserver muss das Senden mit diesen Adressen erlauben.
+      </div>
+
+      <div v-for="(s, i) in senders" :key="i" class="full sender">
+        <v-text-field v-model="s.name" label="Name" :rules="[required]" />
+        <v-text-field v-model="s.address" label="Adresse" :rules="[required, email]" type="email" />
+
+        <v-btn
+          aria-label="Absender entfernen"
+          :disabled="senders.length === 1"
+          icon="mdi-close"
+          variant="text"
+          @click="senders.splice(i, 1)"
+        />
+      </div>
+
+      <div class="full">
+        <v-btn prepend-icon="mdi-plus" size="small" variant="text" @click="senders.push({ key: '', name: '', address: '' })">Absender</v-btn>
+      </div>
+
+      <div class="form-section-title full">Mailserver (SMTP)</div>
+
+      <v-text-field v-model="server.host" label="Server" placeholder="smtp.example.org" :rules="[hostRule]" />
+
+      <div class="d-flex ga-3">
+        <v-select v-model="server.security" :items="SECURITY" label="Verschlüsselung" @update:model-value="suggestPort" />
+        <v-text-field v-model.number="server.port" label="Port" max-width="110" type="number" />
+      </div>
+
+      <v-text-field v-model="server.username" autocomplete="off" label="Benutzername" />
+
+      <v-text-field
+        v-model="password"
+        autocomplete="new-password"
+        :hint="passwordHint"
+        label="Passwort"
+        persistent-hint
+        :placeholder="server.has_password ? '••••••••' : ''"
+        type="password"
+      >
+        <template v-if="server.has_password" #append-inner>
+          <v-btn
+            aria-label="Gespeichertes Passwort entfernen"
+            density="compact"
+            icon="mdi-delete-outline"
+            size="small"
+            title="Gespeichertes Passwort entfernen"
+            variant="text"
+            @click="removePassword = true; password = ''"
+          />
+        </template>
+      </v-text-field>
+
+      <v-text-field
+        v-model="server.reply_to"
+        label="Antworten an (optional)"
+        placeholder="info@example.org"
+        :rules="[optionalEmail]"
+        type="email"
+      />
+
+      <v-switch
+        v-model="server.dry_run"
+        class="full"
+        color="warning"
+        hint="Empfänger werden ermittelt und Mails als versendet markiert, aber nichts verlässt den Server."
+        label="Testmodus (nichts wirklich versenden)"
+        persistent-hint
+      />
+    </div>
+
+    <v-alert
+      v-if="testResult"
+      class="mt-4"
+      density="compact"
+      :type="testResult.ok ? 'success' : 'error'"
+      variant="tonal"
+    >
+      {{ testResult.text }}
+    </v-alert>
+
+    <div class="d-flex flex-wrap ga-2 mt-6">
+      <v-btn
+        :disabled="!server.configured || !server.host"
+        :loading="busy === 'test'"
+        prepend-icon="mdi-lan-connect"
+        variant="text"
+        @click="test(false)"
+      >
+        Verbindung prüfen
+      </v-btn>
+
+      <v-btn
+        :disabled="!server.configured || !server.host"
+        :loading="busy === 'send'"
+        prepend-icon="mdi-email-fast-outline"
+        variant="text"
+        @click="test(true)"
+      >
+        Testmail an mich
+      </v-btn>
+
+      <v-spacer />
+
+      <v-btn
+        color="primary"
+        :disabled="!loaded"
+        :loading="busy === 'save'"
+        type="submit"
+        variant="flat"
+      >Speichern</v-btn>
+    </div>
+
+    <p v-if="server.updated_at" class="text-body-small text-medium-emphasis mt-3 mb-0">
+      Zuletzt geändert {{ formatDateTime(server.updated_at) }}. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.
+    </p>
+  </v-form>
+</template>
+
+<script lang="ts" setup>
+  // Mail settings of the organization: the senders (organizations.settings.mail_senders) and its own SMTP server
+  // (sms-api /api/admin/mail-settings; the password is write-only and stored encrypted).
+  import { computed, onMounted, reactive, ref } from 'vue'
+  import { useNotify } from '@/composables/notify'
+  import { describeError, supabase } from '@/plugins/supabase'
+  import { useSessionStore } from '@/stores/session'
+  import { api, ApiError } from '@/utils/api'
+  import { formatDateTime } from '@/utils/format'
+  import { toKey } from '@/utils/keys'
+
+  interface Server {
+    configured: boolean
+    host: string
+    port: number
+    security: 'starttls' | 'tls' | 'none'
+    username: string
+    has_password: boolean
+    password_readable: boolean
+    dry_run: boolean
+    reply_to: string
+    updated_at?: string
+  }
+
+  const SECURITY = [
+    { value: 'starttls', title: 'STARTTLS (meist Port 587)' },
+    { value: 'tls', title: 'SSL/TLS (meist Port 465)' },
+    { value: 'none', title: 'Keine (nur im eigenen Netz)' },
+  ]
+  const PORTS: Record<string, number> = { starttls: 587, tls: 465, none: 25 }
+
+  const emit = defineEmits<{ saved: [] }>()
+  const session = useSessionStore()
+  const notify = useNotify()
+  const form = ref<{ validate: () => Promise<{ valid: boolean }> }>()
+  const loaded = ref(false)
+  const busy = ref('')
+  const senders = ref<Array<{ key: string, name: string, address: string }>>([])
+  const server = reactive<Server>({
+    configured: false, host: '', port: 587, security: 'starttls', username: '', has_password: false, password_readable: true, dry_run: true, reply_to: '',
+  })
+  const fallback = ref({ host: '', dry_run: true })
+  const password = ref('')
+  const removePassword = ref(false)
+  const testResult = ref<{ ok: boolean, text: string } | null>(null)
+
+  const required = (v: string) => !!v?.trim() || 'Bitte ausfüllen'
+  const email = (v: string) => /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(v ?? '') || 'Keine gültige Adresse'
+  const optionalEmail = (v: string) => !v || email(v)
+  const hostRule = (v: string) => !v || /^[a-z0-9.-]+$/i.test(v.trim()) || 'Nur der Name des Servers, z. B. smtp.example.org'
+  const passwordHint = computed(() => {
+    if (removePassword.value) {
+      return 'Wird beim Speichern entfernt.'
+    }
+    if (server.has_password && !server.password_readable) {
+      return 'Das gespeicherte Passwort lässt sich nicht mehr lesen – bitte neu eingeben.'
+    }
+    return server.has_password ? 'Gespeichert. Leer lassen, um es zu behalten.' : 'Wird verschlüsselt gespeichert.'
+  })
+
+  function suggestPort (security: string) {
+    if (Object.values(PORTS).includes(server.port)) {
+      server.port = PORTS[security] ?? server.port
+    }
+  }
+
+  async function load () {
+    const orgId = session.org!.id
+    const [org, settings] = await Promise.all([
+      supabase.from('organizations').select('name, settings').eq('id', orgId).single(),
+      api<Server & { fallback: { host: string, dry_run: boolean } }>(`/admin/mail-settings?org=${orgId}`).catch(() => null),
+    ])
+    senders.value = (org.data?.settings?.mail_senders ?? []).map((s: object) => ({ ...s }))
+    if (senders.value.length === 0) {
+      senders.value.push({ key: '', name: org.data?.name ?? '', address: '' })
+    }
+    if (settings) {
+      const { fallback: f, ...rest } = settings
+      Object.assign(server, rest)
+      fallback.value = f
+    }
+    password.value = ''
+    removePassword.value = false
+    loaded.value = !org.error && !!settings
+  }
+
+  async function save () {
+    if (!(await form.value!.validate()).valid) {
+      return
+    }
+    busy.value = 'save'
+    testResult.value = null
+    try {
+      const orgId = session.org!.id
+      const { data: current } = await supabase.from('organizations').select('settings').eq('id', orgId).single()
+      const used = new Set<string>()
+      const list = senders.value.map(s => {
+        const key = s.key || toKey(s.name, used)
+        used.add(key)
+        return { key, name: s.name.trim(), address: s.address.trim() }
+      })
+      const { error } = await supabase.from('organizations').update({ settings: { ...current?.settings, mail_senders: list } }).eq('id', orgId)
+      if (error) {
+        throw error
+      }
+      await api('/admin/mail-settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          org: orgId, host: server.host.trim(), port: server.port, security: server.security, username: server.username,
+          dry_run: server.dry_run, reply_to: server.reply_to,
+          ...(password.value ? { password: password.value } : (removePassword.value ? { password: '' } : {})),
+        }),
+      })
+      notify.success('Gespeichert')
+      emit('saved')
+      await load()
+    } catch (error) {
+      notify.error(error instanceof ApiError ? error.message : describeError(error as Error))
+    } finally {
+      busy.value = ''
+    }
+  }
+
+  async function test (send: boolean) {
+    busy.value = send ? 'send' : 'test'
+    testResult.value = null
+    try {
+      const res = await api<{ ok: boolean, error?: string, sent?: boolean, to?: string }>('/admin/mail-settings/test', {
+        method: 'POST', body: JSON.stringify({ org: session.org!.id, send }),
+      })
+      testResult.value = res.ok
+        ? { ok: true, text: res.sent ? `Verbindung ok, Testmail an ${res.to} verschickt.` : (res.error ?? 'Verbindung und Anmeldung ok.') }
+        : { ok: false, text: res.error ?? 'Das hat nicht geklappt.' }
+    } catch (error) {
+      testResult.value = { ok: false, text: error instanceof ApiError ? error.message : 'Das hat nicht geklappt.' }
+    } finally {
+      busy.value = ''
+    }
+  }
+
+  onMounted(load)
+</script>
+
+<style scoped>
+.sender {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+@media (max-width: 599px) {
+  .sender {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sender > :nth-child(2) {
+    grid-row: 2;
+  }
+}
+</style>

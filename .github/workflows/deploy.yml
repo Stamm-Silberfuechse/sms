@@ -1,0 +1,44 @@
+# Deploys a version to dev or beta (later production) by hand: Actions -> Deploy -> Run workflow, or
+#   gh workflow run deploy.yml -f target=beta -f ref=v2026.10.23+1
+# Runs on the VPS runner and calls deploy/deploy.sh (database backup first, then build, migrate, app, health check). The .env files stay
+# on the host. Nothing starts by itself: the beta is only updated when someone starts this workflow with target "beta".
+# Rolling back = run it again with the previous tag (the backup path is in the log).
+name: Deploy
+run-name: Deploy ${{ inputs.ref || 'checkout' }} to ${{ inputs.target }}
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Installation to update
+        type: choice
+        required: true
+        options:
+          - dev
+          - beta
+          # - production   (add here and in deploy/deploy.sh when it exists)
+      ref:
+        description: Tag, branch or commit (empty = what dev has checked out; the beta needs one, normally a release tag)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # only the owner deploys
+    if: github.actor == 'jomichaelis'
+    runs-on: [self-hosted, sms]
+    steps:
+      # the scripts of the repository itself are used, from a fresh checkout of the chosen ref (or main for dev without a ref)
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+      - name: Deploy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: deploy/deploy.sh "${{ inputs.target }}" "${{ inputs.ref }}"

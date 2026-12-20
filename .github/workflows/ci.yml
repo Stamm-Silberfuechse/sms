@@ -1,0 +1,33 @@
+# Checks on every push and pull request, on the VPS runner (self-hosted, label sms; see /opt/stacks/gh-runner). Everything runs in
+# containers through scripts that also work by hand: scripts/check.sh and deploy/test-database.sh.
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# one build at a time on the 8 GB host; a newer push to the same branch replaces the older run
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # pull requests from forks never run on the VPS runner
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, sms]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint, type check, unit tests (ESLint, ruff, Vitest, sms-api)
+        run: scripts/check.sh
+
+  database:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, sms]
+    needs: checks
+    steps:
+      - uses: actions/checkout@v7
+      - name: pgTAP against a throwaway database stack
+        run: deploy/test-database.sh

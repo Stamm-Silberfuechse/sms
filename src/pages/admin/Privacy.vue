@@ -1,0 +1,301 @@
+<template>
+  <v-container max-width="1400">
+    <PageTitle :back="{ name: 'admin' }" title="Datenschutz" />
+
+    <v-row>
+      <v-col cols="12" md="6">
+        <v-card class="h-100" variant="flat">
+          <v-card-item prepend-icon="mdi-lock-outline" title="Verschlüsselung">
+            <template #append>
+              <v-chip v-if="status" :color="secure ? 'success' : 'error'" size="small" variant="tonal">
+                {{ secure ? 'aktiv' : 'unvollständig' }}
+              </v-chip>
+            </template>
+          </v-card-item>
+
+          <v-card-text v-if="status">
+            <p class="mb-3">
+              Gesundheits- und Bankdaten, Ernährung, Allergien und Antworten von Anmeldungen und die SEPA-Dateien stehen nur verschlüsselt in
+              der Datenbank (AES-256-GCM). Der Schlüssel liegt allein beim Server-Dienst sms-api, nicht in der Datenbank; Backups der
+              Datenbank enthalten nur verschlüsselte Werte.
+            </p>
+
+            <v-table class="facts" density="compact">
+              <tbody>
+                <tr><th>Mitglieder mit Gesundheits-/Bankdaten</th><td>{{ status.details }}</td></tr>
+                <tr><th>Anmeldungen mit Angaben</th><td>{{ status.registrations }}</td></tr>
+                <tr><th>SEPA-Dateien</th><td>{{ status.sepa_runs }}</td></tr>
+                <tr><th>Unterschriften</th><td>{{ status.signatures }}</td></tr>
+                <tr><th>Dokumente</th><td>{{ status.documents }}</td></tr>
+                <tr><th>Unverschlüsselt</th><td :class="status.clear ? 'text-error' : ''">{{ status.clear }}</td></tr>
+                <tr><th>Schlüssel</th><td>{{ status.key ? `vorhanden (Kennung ${status.key})` : 'fehlt' }}</td></tr>
+              </tbody>
+            </v-table>
+
+            <p class="text-body-small text-medium-emphasis mt-3 mb-0">
+              Ohne den Schlüssel (DATA_KEY in der .env des Servers) sind die Daten verloren, auch in Backups: eine Kopie gehört an einen
+              sicheren Ort außerhalb des Servers (Passwortmanager). Die Kennung hilft beim Abgleich, sie verrät nichts über den Schlüssel.
+            </p>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12" md="6">
+        <v-card class="h-100" variant="flat">
+          <v-card-item prepend-icon="mdi-scale-balance" title="Datenschutzhinweise und Impressum" />
+
+          <v-card-text>
+            <v-form ref="legalForm" class="d-flex flex-column ga-2" @submit.prevent="save('legal')">
+              <v-text-field
+                v-model="settings.policy_url"
+                hint="Wird bei Anmeldungen, öffentlichen Galerien und in der App verlinkt"
+                label="Datenschutzhinweise (Adresse)"
+                persistent-hint
+                placeholder="https://…"
+                :rules="[url]"
+              />
+
+              <v-text-field v-model="settings.imprint_url" label="Impressum (Adresse)" placeholder="https://…" :rules="[url]" />
+
+              <v-text-field
+                v-model="settings.contact"
+                hint="Wer Fragen zum Datenschutz beantwortet und Auskunft gibt (in der App unter „Mein Konto“ angezeigt)"
+                label="Ansprechperson Datenschutz (Name, E-Mail)"
+                persistent-hint
+              />
+
+              <div class="d-flex mt-2">
+                <v-spacer />
+                <v-btn color="primary" :loading="busy === 'legal'" type="submit" variant="flat">Speichern</v-btn>
+              </div>
+            </v-form>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12">
+        <v-card variant="flat">
+          <v-card-item prepend-icon="mdi-timer-sand" subtitle="Daten nur so lange wie nötig (Art. 5 DSGVO)" title="Aufbewahrung" />
+
+          <v-card-text>
+            <v-form ref="retentionForm" @submit.prevent="save('retention')">
+              <div class="form-grid">
+                <v-text-field
+                  v-model.number="settings.health_months"
+                  hint="Gesundheitsdaten und Notfallkontakte ehemaliger Mitglieder, nach dem Austritt"
+                  label="Gesundheitsdaten (Monate)"
+                  min="0"
+                  persistent-hint
+                  :rules="[months]"
+                  type="number"
+                />
+
+                <v-text-field
+                  v-model.number="settings.bank_months"
+                  hint="Bankdaten ehemaliger Mitglieder, nach Austritt und letzter Lastschrift (SEPA verlangt mindestens 14)"
+                  label="Bankdaten (Monate)"
+                  min="0"
+                  persistent-hint
+                  :rules="[months]"
+                  type="number"
+                />
+
+                <v-text-field
+                  v-model.number="settings.former_access_months"
+                  hint="So lange nach dem Austritt kann sich ein Login noch einloggen und alles sehen; danach nur noch die eigene Datenauskunft"
+                  label="Zugriff Ehemaliger (Monate)"
+                  min="0"
+                  persistent-hint
+                  :rules="[months]"
+                  type="number"
+                />
+
+                <v-text-field
+                  v-model.number="settings.registration_months"
+                  hint="Ernährung, Allergien und Antworten von Anmeldungen, nach dem Termin"
+                  label="Angaben in Anmeldungen (Monate)"
+                  min="0"
+                  persistent-hint
+                  :rules="[months]"
+                  type="number"
+                />
+
+                <v-switch
+                  v-model="settings.auto"
+                  color="primary"
+                  hint="Der Server löscht jede Nacht, was fällig ist. Aus: hier unten von Hand löschen."
+                  label="Automatisch löschen"
+                  persistent-hint
+                />
+              </div>
+
+              <div class="d-flex mt-4">
+                <v-spacer />
+                <v-btn color="primary" :loading="busy === 'retention'" type="submit" variant="flat">Speichern</v-btn>
+              </div>
+            </v-form>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12">
+        <v-card variant="flat">
+          <v-card-item prepend-icon="mdi-delete-clock-outline" title="Fällig zum Löschen">
+            <template #append>
+              <v-btn
+                color="error"
+                :disabled="dueTotal === 0"
+                :loading="busy === 'apply'"
+                prepend-icon="mdi-delete-outline"
+                variant="tonal"
+                @click="apply"
+              >
+                Jetzt löschen
+              </v-btn>
+            </template>
+          </v-card-item>
+
+          <v-card-text>
+            <p v-if="dueTotal === 0" class="text-medium-emphasis mb-0">Nichts fällig.</p>
+
+            <v-expansion-panels v-else variant="accordion">
+              <v-expansion-panel v-for="d in due.filter(x => x.count > 0)" :key="d.kind">
+                <v-expansion-panel-title>
+                  <span><strong>{{ d.count }}</strong> · {{ KINDS[d.kind] ?? d.kind }}</span>
+                </v-expansion-panel-title>
+
+                <v-expansion-panel-text>
+                  <div v-for="item in d.items" :key="item.id" class="d-flex ga-3 text-body-medium">
+                    <span class="flex-grow-1">{{ item.label }}</span>
+                    <span class="text-medium-emphasis">{{ item.since ? formatDate(item.since) : '' }}</span>
+                  </div>
+                </v-expansion-panel-text>
+              </v-expansion-panel>
+            </v-expansion-panels>
+
+            <p class="text-body-small text-medium-emphasis mt-3 mb-0">
+              Ehemalige ohne Austrittsdatum zählen nicht: das Datum steht in ihren Mitgliedsdaten. Gelöscht werden nur die genannten Angaben,
+              nicht die Person; die Mitgliedschaft selbst löscht die Mitgliederverwaltung auf der Seite der Person.
+            </p>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12">
+        <v-card variant="flat">
+          <v-card-item prepend-icon="mdi-account-search-outline" title="Auskunft und Nachvollziehbarkeit" />
+
+          <v-card-text>
+            <ul class="ml-4">
+              <li>Datenauskunft (Art. 15): auf der Seite jedes Mitglieds über <v-icon icon="mdi-file-download-outline" size="small" />, für die eigene Familie unter „Mein Konto“.</li>
+              <li>Wer Gesundheits- oder Bankdaten ansieht, ändert oder exportiert, steht im <router-link class="text-primary" :to="{ name: 'admin-log' }">Protokoll</router-link> (Thema „Datenschutz“), ohne die Werte selbst.</li>
+              <li>Gesundheitsdaten sehen nur die Familie, die Leitung der eigenen Gruppen und Rollen mit dem Recht dazu; Bankdaten nur die Familie und die Kasse.</li>
+              <li>Was der Betrieb sonst braucht (Verzeichnis der Verarbeitungstätigkeiten, Verträge mit Dienstleistern, Datenschutzhinweise): siehe docs/privacy.md im Repository.</li>
+            </ul>
+          </v-card-text>
+        </v-card>
+      </v-col>
+    </v-row>
+  </v-container>
+</template>
+
+<script lang="ts" setup>
+  // Data protection settings of the organization (organizations.settings.privacy): links to the privacy notice and
+  // imprint, the contact, retention periods; what is due for deletion (retention_overview / apply_retention) and the
+  // encryption status (sms-api /api/privacy/status).
+  import { computed, onMounted, reactive, ref } from 'vue'
+  import PageTitle from '@/components/PageTitle.vue'
+  import { confirm } from '@/composables/confirm'
+  import { useNotify } from '@/composables/notify'
+  import { describeError, supabase } from '@/plugins/supabase'
+  import { useSessionStore } from '@/stores/session'
+  import { api } from '@/utils/api'
+  import { formatDate } from '@/utils/format'
+
+  interface Due { kind: string, count: number, items: Array<{ id: string, label: string, since: string | null }> }
+  interface Status { key: string | null, details: number, registrations: number, sepa_runs: number, signatures: number, documents: number, clear: number, enforced: boolean }
+
+  const KINDS: Record<string, string> = {
+    former_health: 'Gesundheitsdaten und Notfallkontakte ehemaliger Mitglieder',
+    former_bank: 'Bankdaten ehemaliger Mitglieder',
+    former_clearance: 'Führungszeugnis-Einsichtnahmen ehemaliger Mitglieder (sechs Monate nach Ende der Tätigkeit)',
+    registration_health: 'Ernährung, Allergien und Antworten vergangener Anmeldungen',
+  }
+  const DEFAULTS = { policy_url: '', imprint_url: '', contact: '', health_months: 3, bank_months: 14, registration_months: 3, former_access_months: 3, auto: false }
+
+  const session = useSessionStore()
+  const notify = useNotify()
+  const settings = reactive({ ...DEFAULTS })
+  const due = ref<Due[]>([])
+  const status = ref<Status | null>(null)
+  const busy = ref('')
+  const legalForm = ref<{ validate: () => Promise<{ valid: boolean }> }>()
+  const retentionForm = ref<{ validate: () => Promise<{ valid: boolean }> }>()
+
+  const dueTotal = computed(() => due.value.reduce((s, d) => s + d.count, 0))
+  const secure = computed(() => !!status.value?.key && status.value.clear === 0 && status.value.enforced)
+  const url = (v: string) => !v || /^https:\/\/\S+$/.test(v.trim()) || 'Eine Adresse mit https://'
+  const months = (v: number) => (Number.isInteger(v) && v >= 0 && v <= 240) || 'Ganze Monate, 0 bis 240'
+
+  async function load () {
+    const orgId = session.org!.id
+    const [org, overview, s] = await Promise.all([
+      supabase.from('organizations').select('settings').eq('id', orgId).single(),
+      supabase.rpc('retention_overview', { org: orgId }),
+      api<Status>(`/privacy/status?org=${orgId}`).catch(() => null),
+    ])
+    Object.assign(settings, DEFAULTS, org.data?.settings?.privacy ?? {})
+    due.value = (overview.data ?? []) as Due[]
+    status.value = s
+    if (overview.error) {
+      notify.error(describeError(overview.error))
+    }
+  }
+
+  async function save (part: 'legal' | 'retention') {
+    const form = part === 'legal' ? legalForm.value : retentionForm.value
+    if (!(await form!.validate()).valid) {
+      return
+    }
+    busy.value = part
+    const orgId = session.org!.id
+    const { data: current } = await supabase.from('organizations').select('settings').eq('id', orgId).single()
+    const privacy = {
+      ...settings, policy_url: settings.policy_url.trim(), imprint_url: settings.imprint_url.trim(), contact: settings.contact.trim(),
+    }
+    const { error } = await supabase.from('organizations').update({ settings: { ...current?.settings, privacy } }).eq('id', orgId)
+    busy.value = ''
+    if (error) {
+      notify.error(describeError(error))
+      return
+    }
+    notify.success('Gespeichert')
+    await Promise.all([load(), session.load()])
+  }
+
+  async function apply () {
+    if (!(await confirm({ title: `${dueTotal.value} Einträge löschen?`, text: 'Die genannten Angaben werden endgültig gelöscht.' }))) {
+      return
+    }
+    busy.value = 'apply'
+    const { error } = await supabase.rpc('apply_retention', { org: session.org!.id })
+    busy.value = ''
+    if (error) {
+      notify.error(describeError(error))
+      return
+    }
+    notify.success('Gelöscht')
+    await load()
+  }
+
+  onMounted(load)
+</script>
+
+<style scoped>
+.facts th {
+  font-weight: 400;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  text-align: start;
+  width: 60%;
+}
+</style>

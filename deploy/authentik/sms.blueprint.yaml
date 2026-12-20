@@ -1,0 +1,118 @@
+# Example blueprint for an SMS installation: copy into Authentik's blueprints folder and replace
+# sms.example.org / auth.example.org with your URLs. Drop the policy bindings at the end once the
+# platform is ready for everyone.
+# Authentik is its only login. The SPA signs in with PKCE (public client, no secret) and sends the
+# Authentik access token straight to Supabase (PostgREST, Realtime, Storage), which verify it against
+# this provider's JWKS - there is no Supabase Auth (GoTrue) in between.
+#  - sub = the Authentik user UUID, so Postgres' auth.uid() is the Authentik user and the same id
+#    works against the Authentik API (the platform manages users there).
+#  - scope "supabase" adds role=authenticated, which Supabase needs to pick the database role, and
+#    the claim "sms" with the login's platform roles (see the mapping below).
+# While in development: only for "authentik Admins" and "SMS Dev Testzugang" (bound below), so it isn't in
+# the kids' overview.
+version: 1
+metadata:
+  name: SMS (OIDC)
+  labels:
+    blueprints.goauthentik.io/description: SMS member platform - OIDC provider for the SPA + Supabase
+entries:
+  - model: authentik_providers_oauth2.scopemapping
+    id: sms-scope-supabase
+    identifiers:
+      managed: sms-platform/scope-supabase
+    attrs:
+      name: "SMS: Supabase role"
+      scope_name: supabase
+      description: Zugriff auf die SMS-Datenbank
+      # Roles are Authentik groups with the attribute {"sms": {"org": <slug>, "role": <key>}}, created by
+      # the platform's provisioning tool (sms/deploy/sms-admin.py); RLS reads the resulting claim.
+      expression: |
+        # platform admins are Authentik superusers: only they can grant that, the platform's own
+        # service account can't (it may change members of the role groups only)
+        sms = {"admin": request.user.is_superuser, "roles": {}}
+        for group in request.user.all_groups():
+            attr = (group.attributes or {}).get("sms") or {}
+            org, role = attr.get("org"), attr.get("role")
+            if org and role and role not in sms["roles"].setdefault(org, []):
+                sms["roles"][org].append(role)
+        return {"role": "authenticated", "sms": sms}
+
+  - model: authentik_providers_oauth2.oauth2provider
+    id: sms-provider
+    identifiers:
+      name: SMS
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      # full logout (user-logout stage), same reasoning as fermate-oidc.yaml
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      client_type: public
+      client_id: sms
+      redirect_uris:
+        - matching_mode: strict
+          url: https://sms.example.org/auth/callback
+          redirect_uri_type: authorization
+        - matching_mode: strict
+          url: http://localhost:3000/auth/callback
+          redirect_uri_type: authorization
+        - matching_mode: strict
+          url: https://sms.example.org/
+          redirect_uri_type: logout
+        - matching_mode: strict
+          url: http://localhost:3000/
+          redirect_uri_type: logout
+      grant_types:
+        - authorization_code
+        - refresh_token
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-offline_access]]
+        - !KeyOf sms-scope-supabase
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      sub_mode: user_uuid
+      include_claims_in_id_token: true
+      access_token_validity: minutes=10
+      refresh_token_validity: days=30
+
+  - model: authentik_core.application
+    id: sms-app
+    identifiers:
+      slug: sms
+    attrs:
+      name: SMS
+      provider: !KeyOf sms-provider
+      meta_launch_url: https://sms.example.org/
+      meta_description: Silberfuchs-Management-System (in Entwicklung)
+      meta_icon: https://sms.example.org/logo.svg
+      policy_engine_mode: any
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf sms-app
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      order: 0
+      enabled: true
+
+  # during development also for testers without admin rights (and the e2e test accounts): a member
+  # of "authentik Admins" is an Authentik superuser and therefore a platform admin in SMS
+  - model: authentik_core.group
+    id: sms-testers
+    identifiers:
+      name: SMS Dev Testzugang
+    attrs:
+      is_superuser: false
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf sms-app
+      group: !KeyOf sms-testers
+    attrs:
+      order: 1
+      enabled: true
+
+  # retracted: invitations go through the sms-invitation flow (sms-invitation-flow.yaml) instead
+  - model: authentik_stages_email.emailstage
+    identifiers:
+      name: sms-invitation
+    state: absent

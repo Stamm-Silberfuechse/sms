@@ -1,0 +1,40 @@
+# Dependabot proposes updates as pull requests (Mondays, one pull request per area, at most 5 open each).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    open-pull-requests-limit: 5
+    groups:
+      app: { patterns: ["*"] }
+    # held back (#293): typescript-eslint does not support TypeScript 7 yet; @types/node follows the Node 22 of the
+    # containers; vue-tsc 3.3.14 reports every reactive object in templates as missing `.value`
+    ignore:
+      - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
+      - { dependency-name: vue-tsc, versions: ["3.3.14"] }
+  - package-ecosystem: npm
+    directory: /deploy/api
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    open-pull-requests-limit: 5
+    groups:
+      api: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /deploy/api
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    open-pull-requests-limit: 5
+    # Node 25 is not a long-term-support release (#295); the image follows the LTS line (24)
+    ignore:
+      - { dependency-name: node, versions: ["25.x"] }
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    open-pull-requests-limit: 5
+    groups:
+      stack: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin }
+    open-pull-requests-limit: 5
+    groups:
+      actions: { patterns: ["*"] }

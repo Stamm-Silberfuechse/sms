@@ -1,0 +1,149 @@
+# Data protection (DSGVO / GDPR)
+
+What the platform does to protect personal data, how the encryption works, and what an organization running it still
+has to do itself. Software can't make an organization compliant on its own: the records of processing, contracts with
+processors and the privacy notice are the operator's job. Templates for those (German) are in `docs/privacy/`.
+
+## What is stored, and who sees it
+
+| Data | Who sees it | Stored |
+|---|---|---|
+| Member records (name, birthday, contact, membership, groups, households) | the member administration (`persons.read`), group leaders for their groups, the family | database, row-level security |
+| **Health data** (allergies, medication, diet, ... as configured), emergency contacts | the family, leaders of the person's groups, `health.read`; for trips people the Stammesführung names at the event (read only, until 7 days after it ends) | **encrypted**; emergency contacts with row-level security |
+| **Bank data** (account holder, IBAN, BIC, mandate) | the family, `bank.read` (Kasse) | **encrypted** |
+| Diet, allergies, answers of event registrations | the registering family, whoever manages the event's registrations | **encrypted** |
+| SEPA files (IBANs, names) | `fees.read` | **encrypted** |
+| Photos | per photo consent and tags, see `docs/media-and-faces.md` | storage |
+| Change history (`audit_log`) | per section, like the data | without values of encrypted data |
+| Activity log (`activity_log`, Verwaltung → Protokoll) | Administration (`log.read`), kept 365 days | without values of encrypted data |
+
+Row-level security in Postgres decides every read and write of the app (see `deploy/README.md`); the tests in
+`deploy/db/tests/*.test.sql` check it per role.
+
+## Encryption of sensitive data (Art. 9, Art. 32)
+
+- **Where:** in sms-api (`deploy/api/src/vault.js`), never in the database. The key `DATA_KEY` is only in sms-api's
+  environment (`deploy/.env`); the database, its dumps and backups hold only ciphertext.
+- **How:** AES-256-GCM per value (random 96-bit nonce, 128-bit tag); the value is JSON, so types survive. Stored as
+  `enc:v1:<key id>:<base64 of nonce | tag | ciphertext>`. The additional authenticated data binds each value to its
+  organization, section and field (`<org>|health|allergies`; SEPA files to their run), so a value moved elsewhere fails
+  to decrypt. The key is derived from `DATA_KEY` with SHA-256; the key id (8 hex characters of a hash of the key) tells
+  which key a value needs and reveals nothing about the key.
+- **Enforced by the database:** check constraints (`sealed`, `app.is_sealed`) refuse clear text in
+  `person_details.data`, `event_registrations.diet/allergies/answers` and `sepa_runs.xml`, whoever writes.
+- **Reading:** only through sms-api: `POST /api/sensitive/persons`, `POST /api/sensitive/registrations`, the SEPA
+  download, the data exports. sms-api reads the rows *as the user* (row-level security applies) and decrypts. There is
+  deliberately no endpoint that decrypts a value it is given, so stolen ciphertext can't be decrypted through the app.
+- **Writing:** `PUT /api/sensitive/persons/:id/:section` (only configured fields), public registrations, SEPA runs.
+  Unchanged values keep their ciphertext, so the history shows only real changes.
+- **Searching/filtering** on encrypted values happens in the browser after decryption (lists), never in SQL.
+- **Imports** (`sms-admin.py import`) encrypt health and bank values through the sms-api container before loading.
+
+### The key
+
+- `generate-env.py` creates `DATA_KEY`. **Keep a copy outside the server** (password manager of the board): without it
+  the encrypted data are lost, also in backups. Verwaltung → Datenschutz shows the key id to check a copy against.
+- The Backrest plan `sms-dev` backs up `deploy/.env` (with the key) and the database dump in the same restic repository; the
+  repository itself is encrypted with its own password. Whoever has both can read everything, so treat the restic
+  password like the key.
+- Without the key sms-api refuses to read or store sensitive data (503), and the database refuses clear text, so a
+  missing key never leads to clear text being stored.
+
+### Encrypting existing data, key rotation
+
+```
+cd deploy
+python3 sms-admin.py seal
+```
+
+encrypts every value still in clear text and everything under an older key, validates the constraints, then rewrites
+the tables (`VACUUM FULL`) so no old row versions with clear text stay in the data files, and runs a checkpoint so the
+write-ahead log moves on. `migrate` reminds you when constraints are not validated yet (after the migration that
+introduced them). Run it after sms-api is up with the new code.
+
+Key rotation (e.g. after the key may have leaked):
+
+1. In `deploy/.env`: move the current value to `DATA_KEY_OLD`, put a new random value into `DATA_KEY`
+   (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"` written straight into the file, never printed).
+2. `docker compose up -d api`, then `python3 sms-admin.py seal` (re-encrypts everything with the new key: health and bank data,
+   registrations, SEPA files, the drawn signatures and the stored documents of the members).
+3. Remove `DATA_KEY_OLD`, `docker compose up -d api`; update the copy in the password manager.
+
+Old backups still need the old key: keep it as long as those backups are kept (Backrest: up to 12 months).
+
+## Logs without sensitive values (Art. 5 (1) c)
+
+- The change history and the activity log record *that* an encrypted field was set, changed or removed
+  (`{"sealed": true, "action": "changed"}`, for the activity log with the field names), never the value. Triggers on
+  `audit_log` and `activity_log` mask them, whatever wrote the row.
+- Reading health or bank data (member page, lists, registrations, SEPA), exporting lists with such columns, data
+  exports and deletions by retention are logged (Verwaltung → Protokoll, topic "Datenschutz"), so it stays traceable who
+  accessed what (Art. 5 (2)).
+- Deleting a person removes the changed values from all activity log entries about them; who did what and when stays
+  for the year the log is kept. Their change history is deleted with them.
+- sms-api's own log (`docker logs sms-dev-api-1`) has request paths and ids, no bodies.
+
+## Rights of the people concerned
+
+- **Access (Art. 15) and portability (Art. 20):** "Meine Daten herunterladen" on Mein Konto (the login and every
+  person it acts for) and the Datenauskunft button on a member page (family and member administration), as JSON with
+  decrypted values.
+- **Rectification (Art. 16):** the family edits its own data in the app; the rest the member administration.
+- **Erasure (Art. 17):** deleting a person in the app deletes the record with health and bank data, emergency
+  contacts, household and group memberships, history, Halstücher, attendance and fees, and the change history. Photo tags
+  lose the person (the photos stay), registrations for events keep the name as it was entered (the registration
+  retention removes diet/allergies/answers; delete the registration if it has to go entirely). Logins are deleted in
+  Authentik.
+- **Withdrawing consent:** photo consent per person (photos stop being public at once); health data consent for
+  registrations: the organizers clear the values.
+
+## Storage limitation (Art. 5 (1) e)
+
+Verwaltung → Datenschutz, settings in `organizations.settings.privacy`:
+
+| Setting | Default | What goes |
+|---|---|---|
+| `health_months` | 3 | health data and emergency contacts of former members (status "Ehemalig"), months after `member_until` |
+| `bank_months` | 14 | bank data of former members, months after `member_until` *and* after the last debit (SEPA rulebook: keep the mandate 14 months after the last collection) |
+| `registration_months` | 3 | diet, allergies and answers of registrations, months after the event |
+| `auto` | off | sms-api deletes what is due every night; otherwise "Jetzt löschen" on the page |
+
+`public.retention_overview(org)` lists what is due, `public.apply_retention(org, kinds)` deletes it (one entry in the
+activity log). Former members without a leaving date are not counted: set the date. Fee records and SEPA files are
+accounting records (§ 147 AO); they stay until the organization deletes them.
+
+## Third parties and transport
+
+- Everything is served over HTTPS by Caddy, with HSTS, `nosniff`, `X-Frame-Options: SAMEORIGIN`, a strict referrer
+  policy and a permissions policy (sms-dev block of the Caddyfile).
+- **Map tiles** come through sms-api (`/api/public/tiles/...`, cached a week), so OpenStreetMap never sees a visitor's
+  address. Address search goes through sms-api to Photon (komoot) with only the search text.
+- **Fonts and icons** are bundled; nothing is loaded from Google or other CDNs.
+- **Web Push** goes through the browser vendor's push service (Google, Mozilla, Apple); messages carry only a title and
+  a link, never member data.
+- **Mail** goes through the organization's SMTP server (Verwaltung → Organisation → Mail).
+- **Authentik** (self-hosted) holds logins: e-mail, name, password hash, second factors.
+
+## What the operator has to do
+
+- [ ] Datenschutzhinweise (privacy notice) for members, parents and visitors of public pages; link it under
+      Verwaltung → Datenschutz (shown on registrations, public galleries, Mein Konto). Template:
+      `docs/privacy/datenschutzhinweise-vorlage.md`.
+- [ ] Impressum link (public pages are a website: § 5 DDG).
+- [ ] Verzeichnis von Verarbeitungstätigkeiten (Art. 30). Template: `docs/privacy/verarbeitungsverzeichnis-vorlage.md`.
+- [ ] Kurzfassung in einfacher Sprache für Kinder und Jugendliche (Art. 12). Template: `docs/privacy/datenschutzhinweise-einfach-vorlage.md`.
+- [ ] Contracts for processing on behalf (Art. 28) with: the server host (Hetzner), the mail provider (IONOS), wherever
+      backups are stored (the Nextcloud of the Backrest repository), Google if the Drive storage is switched on.
+- [ ] Consent on the membership form: health data (Art. 9 (2) a) and photos, separately; for children under 16 from the
+      parents. Keep the forms.
+- [ ] Copy of `DATA_KEY` and the restic password outside the server.
+- [ ] Commit people with access to confidentiality (leaders, Kasse, Stammesführung).
+- [ ] Data protection officer: required in Germany when at least 20 people regularly process personal data
+      automatically (§ 38 BDSG); a scout group usually stays below, but a contact person is still needed (setting
+      "Ansprechperson").
+- [ ] A data protection impact assessment (Art. 35) is worth considering: health data of children.
+- [ ] Data breaches: report to the supervisory authority within 72 hours (Art. 33); the activity log shows who accessed
+      what.
+- [ ] Retention: set the periods and switch on automatic deletion, or delete due data regularly.
+- [ ] Host level (outside this repository): full disk encryption isn't available on the current VPS; a host firewall
+      is still open (see the server notes).
