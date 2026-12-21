@@ -170,7 +170,7 @@ await app.register(hooks, { db, push, mailers, authentik, publicUrl, log: app.lo
 await app.register(geo, { geocoderUrl: env.GEOCODER_URL || undefined, userAgent: `SMS member platform (${publicUrl})` })
 await app.register(publicRoutes, { db, storageUrl, serviceKey, publicUrl })
 await app.register(registrations, { db, mailers, verify, vault, publicUrl, storageUrl, serviceKey })
-await app.register(sensitive, { db, vault })
+await app.register(sensitive, { db, vault, authentik })
 await app.register(offline, { db, vault, storageUrl, serviceKey })
 await app.register(documents, { db, vault, storageUrl, serviceKey })
 await app.register(receipts, { db, vault, storageUrl, serviceKey })

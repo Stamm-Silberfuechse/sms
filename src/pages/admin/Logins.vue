@@ -166,7 +166,17 @@
               >{{ h.name }}</v-chip>
 
               <v-chip
-                v-if="noMember(item)"
+                v-if="item.person_deleted"
+                color="error"
+                data-test="person-deleted"
+                prepend-icon="mdi-account-remove-outline"
+                size="small"
+                :title="`Die Person ${item.person_deleted.name} wurde am ${formatDate(item.person_deleted.at)} gelöscht. Den Login löscht die Authentik-Administration; danach hier als erledigt markieren.`"
+                variant="tonal"
+              >Person gelöscht</v-chip>
+
+              <v-chip
+                v-else-if="noMember(item)"
                 color="warning"
                 data-test="no-member"
                 prepend-icon="mdi-account-alert-outline"
@@ -238,6 +248,25 @@
                   <span class="text-medium-emphasis">Status</span><span>{{ statusOf(item).hint }}</span>
                   <span class="text-medium-emphasis">Mitglieder</span>
                   <span>{{ item.persons.map(p => p.name).join(', ') || 'mit keinem Mitglied verknüpft (Login auf der Seite des Mitglieds anlegen)' }}</span>
+
+                  <template v-if="item.person_deleted">
+                    <span class="text-medium-emphasis">Person gelöscht</span>
+
+                    <span>
+                      {{ item.person_deleted.name }} am {{ formatDate(item.person_deleted.at) }}. Der Login besteht in Authentik weiter: dort
+                      löschen (oder wieder mit einem Mitglied verknüpfen), dann
+                      <v-btn
+                        class="ml-1"
+                        data-test="leftover-done"
+                        :loading="busy === `leftover-${item.account_id}`"
+                        prepend-icon="mdi-check"
+                        size="small"
+                        variant="tonal"
+                        @click="leftoverDone(item)"
+                      >Erledigt</v-btn>
+                    </span>
+                  </template>
+
                   <span class="text-medium-emphasis">Haushalte</span>
 
                   <HouseholdLinks
@@ -321,6 +350,8 @@
     roles: string[]
     persons: { id: string, name: string, former?: boolean }[]
     households: { id: string, name: string }[]
+    /** the person this login belonged to was deleted (#27) */
+    person_deleted?: { name: string, at: string }
   }
   interface Data {
     pending: number
@@ -419,6 +450,19 @@
 
   function initials (l: Login) {
     return (l.name || l.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(s => s[0]!.toUpperCase()).join('')
+  }
+
+  async function leftoverDone (l: Login) {
+    busy.value = `leftover-${l.account_id}`
+    try {
+      await api(`/admin/logins/${l.account_id}/leftover?org=${session.org!.id}`, { method: 'DELETE' })
+      notify.success('Erledigt')
+      await load()
+    } catch (error) {
+      notify.error(error instanceof ApiError ? error.message : 'Das ging nicht.')
+    } finally {
+      busy.value = ''
+    }
   }
 
   async function load () {
