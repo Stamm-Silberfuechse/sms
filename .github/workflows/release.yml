@@ -61,9 +61,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${{ steps.version.outputs.version }}"
-          git push origin HEAD:main
+          # main and the tags are protected by rules that only the deploy key of this workflow (on the runner host, never at GitHub) may pass
+          export GIT_SSH_COMMAND="ssh -i /opt/stacks/gh-runner/release-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          git push git@github.com:${{ github.repository }}.git HEAD:refs/heads/main
+          git tag "$TAG"
+          git push git@github.com:${{ github.repository }}.git "refs/tags/$TAG"
           python3 scripts/changelog_release.py --notes "${{ steps.version.outputs.version }}" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" \
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" \
             ${{ inputs.prerelease && '--prerelease' || '' }}
           echo "### $TAG" >> "$GITHUB_STEP_SUMMARY"
           echo "Deploy with: \`gh workflow run deploy.yml -f target=beta -f ref=$TAG\`" >> "$GITHUB_STEP_SUMMARY"
