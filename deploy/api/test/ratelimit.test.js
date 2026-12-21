@@ -5,7 +5,7 @@ import { clientKey, createLimiter } from '../src/ratelimit.js'
 test('IPv6 addresses of one /64 share a key, IPv4 stays as it is', () => {
   assert.equal(clientKey('2001:db8:1c1a:364c::1'), clientKey('2001:db8:1c1a:364c:abcd:1:2:3'))
   assert.notEqual(clientKey('2001:db8:1c1a:364c::1'), clientKey('2001:db8:1c1a:364d::1'))
-  assert.equal(clientKey('2A01:4F8:1C1A:364C:0:0:0:9'), clientKey('2001:db8:1c1a:364c::9'))
+  assert.equal(clientKey('2001:DB8:1C1A:364C:0:0:0:9'), clientKey('2001:db8:1c1a:364c::9'))
   assert.equal(clientKey('203.0.113.7'), '203.0.113.7')
   assert.equal(clientKey('::ffff:203.0.113.7'), '203.0.113.7')
 })
