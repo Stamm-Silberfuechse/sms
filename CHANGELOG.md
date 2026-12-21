@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+## 2026.12.21+3 – 21.12.2026
+
 - Das Projekt ist öffentlich und steht unter der EUPL-1.2 (`LICENSE`); `SECURITY.md` beschreibt, wie Sicherheitslücken vertraulich gemeldet werden. Die früheren Issues und Pull Requests liegen im privaten Archiv `sms-archiv`.
 
 - Verwaltung → Zugänge → Freischaltungen zeigt nur noch Registrierungen, die über diese Installation kamen: Jede Installation hat einen eigenen Registrierungsablauf und eine eigene Warte-Gruppe in Authentik (z. B. „SMS Beta Wartend“); Wartende von Fermate oder einer anderen Installation erscheinen nicht mehr. (#234)
