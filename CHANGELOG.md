@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Löschfristen für alle Daten (#10): Automatisches Löschen ist jetzt standardmäßig an. Neu gelöscht werden ehemalige Mitglieder ganz (Standard 36 Monate nach dem Austritt), Kontaktdaten der Anmeldenden und Namen von Gästen (12 Monate nach dem Termin), Unterschriften (36 Monate), Beitragseinträge und SEPA-Dateien (10 Jahre nach Jahresende) und Dokumente je Tag (Frist unter Organisation → Dokument-Tags). „Ehemalig“ geht nur noch mit Austrittsdatum. Beitragseinträge bleiben beim Löschen einer Person ohne Namen erhalten; Dateien und Profilbilder gelöschter Einträge räumt der Server in derselben Nacht weg.
+
 ## 2026.12.21+3 – 21.12.2026
 
 - Das Projekt ist öffentlich und steht unter der EUPL-1.2 (`LICENSE`); `SECURITY.md` beschreibt, wie Sicherheitslücken vertraulich gemeldet werden. Die früheren Issues und Pull Requests liegen im privaten Archiv `sms-archiv`.

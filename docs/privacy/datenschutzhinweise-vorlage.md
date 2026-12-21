@@ -70,11 +70,13 @@ enthalten nur einen Titel und einen Link.
 ## Wie lange?
 
 Wir löschen Gesundheitsdaten und Notfallkontakte [drei] Monate nach dem Austritt, Bankdaten [14] Monate nach Austritt
-und letztem Einzug (SEPA-Regeln), Ernährung und Allergien aus Anmeldungen [drei] Monate nach dem Termin. [Das SMS löscht auf
-Knopfdruck unter Verwaltung → Datenschutz oder täglich automatisch, wenn dies dort eingeschaltet ist – nur dann gelten die Fristen
-tatsächlich; sonst Satz anpassen.] Nach dem Austritt sieht ein Login nach [drei] Monaten nichts mehr. Sicherungskopien (Backups)
-halten Daten bis zu [12 Monate] länger; gelöschte Daten verschwinden dort mit dem Ablauf der Sicherung. Buchungsbelege
-bewahren wir so lange auf, wie das Steuerrecht es verlangt. [Übrige Mitgliedsdaten: …]
+und letztem Einzug (SEPA-Regeln), Ernährung und Allergien aus Anmeldungen [drei] Monate nach dem Termin, Kontaktdaten aus
+Anmeldungen und Namen von Gästen [zwölf] Monate nach dem Termin, Unterschriften [36] Monate nach dem Termin. Ehemalige Mitglieder
+löschen wir [36] Monate nach dem Austritt ganz; Dokumente je nach Art früher. Beitragseinträge und SEPA-Dateien sind Buchungsbelege:
+wir bewahren sie [zehn] Jahre nach Ende des Jahres auf (Abgabenordnung), nach dem Löschen einer Person ohne ihren Namen. [Das SMS
+löscht jede Nacht automatisch; ist das unter Verwaltung → Datenschutz ausgeschaltet, Satz anpassen.] Nach dem Austritt sieht ein
+Login nach [drei] Monaten nichts mehr. Sicherungskopien (Backups) halten Daten bis zu [12 Monate] länger; gelöschte Daten
+verschwinden dort mit dem Ablauf der Sicherung.
 
 ## Muss ich die Angaben machen?
 

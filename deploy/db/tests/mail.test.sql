@@ -14,12 +14,12 @@ insert into ids select name, id from groups where organization_id = (select id f
 create function pg_temp.id(n text) returns uuid language sql stable as $$ select id from ids where name = n $$;
 
 with p as (
-  insert into persons (organization_id, first_name, last_name, status, email) values
-    (pg_temp.id('org'), 'Kind', 'Eins', 'active', null),                 -- in the subgroup, no own email
-    (pg_temp.id('org'), 'Jugend', 'Zwei', 'active', 'Jugend@Example.org'), -- own email (mixed case)
-    (pg_temp.id('org'), 'Ex', 'Drei', 'former', 'ex@example.org'),       -- former: never
-    (pg_temp.id('org'), 'Mutter', 'Eins', 'none', 'mutter@example.org'),
-    (pg_temp.id('org'), 'Ronja', 'Vier', 'active', 'ronja@example.org')  -- other group: not included
+  insert into persons (organization_id, first_name, last_name, status, email, member_until) values
+    (pg_temp.id('org'), 'Kind', 'Eins', 'active', null, null),                 -- in the subgroup, no own email
+    (pg_temp.id('org'), 'Jugend', 'Zwei', 'active', 'Jugend@Example.org', null), -- own email (mixed case)
+    (pg_temp.id('org'), 'Ex', 'Drei', 'former', 'ex@example.org', current_date),       -- former: never
+    (pg_temp.id('org'), 'Mutter', 'Eins', 'none', 'mutter@example.org', null),
+    (pg_temp.id('org'), 'Ronja', 'Vier', 'active', 'ronja@example.org', null)  -- other group: not included
   returning first_name, id)
 insert into ids select first_name, id from p;
 with h as (insert into households (organization_id, name, email) values (pg_temp.id('org'), 'Familie Eins', 'MUTTER@example.org') returning id)

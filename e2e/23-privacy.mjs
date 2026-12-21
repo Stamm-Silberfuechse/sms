@@ -26,6 +26,12 @@ console.log('1. Verwaltung → Datenschutz')
   const [saved] = await rest(admin, `organizations?select=settings&id=eq.${org.id}`)
   check(saved.settings.privacy?.policy_url === 'https://e2e.invalid/datenschutz' && saved.settings.privacy?.bank_months === 14,
     'links stored, retention defaults kept', JSON.stringify(saved.settings.privacy))
+  const p = saved.settings.privacy ?? {}
+  check(p.auto === true && p.person_months === 36 && p.finance_years === 10 && p.contact_months === 12 && p.signature_months === 36,
+    'automatic deletion is on by default, with periods for former members, contacts, signatures and finance data (#10)')
+  for (const label of ['Ehemalige Mitglieder (Monate)', 'Kontaktdaten in Anmeldungen (Monate)', 'Unterschriften (Monate)', 'Finanzdaten (Jahre)']) {
+    check(await admin.getByLabel(label).count() === 1, `the period "${label}" can be set`)
+  }
   await shot(admin, 'privacy-admin')
 }
 

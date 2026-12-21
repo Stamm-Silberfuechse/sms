@@ -16,7 +16,7 @@ insert into accounts (id) values ('00000000-0000-4000-8000-0000000000d1'), ('000
 with g as (insert into groups (organization_id, name) values (pg_temp.id('org'), 'Meute') returning id) insert into ids select 'meute', id from g;
 with p as (insert into persons (organization_id, first_name, last_name, account_id) values (pg_temp.id('org'), 'Lea', 'Leitung', '00000000-0000-4000-8000-0000000000d1') returning id) insert into ids select 'lea', id from p;
 with p as (insert into persons (organization_id, first_name, last_name) values (pg_temp.id('org'), 'Sven', 'Stamm') returning id) insert into ids select 'sven', id from p;
-with p as (insert into persons (organization_id, first_name, last_name, status) values (pg_temp.id('org'), 'Fritz', 'Früher', 'former') returning id) insert into ids select 'fritz', id from p;
+with p as (insert into persons (organization_id, first_name, last_name, status, member_until) values (pg_temp.id('org'), 'Fritz', 'Früher', 'former', current_date) returning id) insert into ids select 'fritz', id from p;
 insert into group_memberships (organization_id, group_id, person_id, function) values
   (pg_temp.id('org'), pg_temp.id('meute'), pg_temp.id('lea'), 'leader'),
   (pg_temp.id('org'), pg_temp.id('meute'), pg_temp.id('fritz'), 'leader'),

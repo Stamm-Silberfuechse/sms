@@ -34,7 +34,7 @@ with p as (insert into persons (organization_id, first_name, last_name, mobile) 
   insert into ids select 'mia', id from p;
 with p as (insert into persons (organization_id, first_name, last_name) values (pg_temp.id('org'), 'Fritz', 'Fremd') returning id)
   insert into ids select 'fritz', id from p;
-with p as (insert into persons (organization_id, first_name, last_name, status) values (pg_temp.id('org'), 'Ehe', 'Malig', 'former') returning id)
+with p as (insert into persons (organization_id, first_name, last_name, status, member_until) values (pg_temp.id('org'), 'Ehe', 'Malig', 'former', current_date) returning id)
   insert into ids select 'former', id from p;
 with h as (insert into households (organization_id, name, street, city) values (pg_temp.id('org'), 'Familie Kind', 'Geheimweg 7', 'Irgendwo') returning id)
   insert into ids select 'home', id from h;
