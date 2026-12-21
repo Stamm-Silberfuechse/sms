@@ -24,7 +24,7 @@ x-db-env: &db-env
 
 services:
   db:
-    image: supabase/postgres:17.12.0.006
+    image: supabase/postgres:17.12.0.010
     restart: unless-stopped
     mem_limit: 1g
     ports:
@@ -80,7 +80,7 @@ services:
       PGRST_ADMIN_SERVER_PORT: 3001
 
   realtime:
-    image: supabase/realtime:v2.190.9
+    image: supabase/realtime:v2.192.3
     restart: unless-stopped
     mem_limit: 512m
     depends_on:
@@ -111,7 +111,7 @@ services:
       DISABLE_HEALTHCHECK_LOGGING: "true"
 
   storage:
-    image: supabase/storage-api:v1.109.0
+    image: supabase/storage-api:v1.112.8
     restart: unless-stopped
     mem_limit: 256m
     depends_on:
