@@ -46,20 +46,44 @@ export function sealRegistration (vault, org, p) {
   }
 }
 
-/** a person_export() document with its encrypted parts opened */
+/** a person_export() document with its encrypted parts opened (a signature as a PNG data URL) */
 export function openExport (vault, doc) {
   if (!doc) {
     return doc
   }
   const org = doc.person.organization_id
+  const signature = g => {
+    try {
+      return `data:image/png;base64,${vault.open(g.image, context(org, 'signature', g.submission_id))}`
+    } catch {
+      return null
+    }
+  }
   return {
     ...doc,
     details: Object.fromEntries(doc.details.map(d => [d.section, openObject(vault, d.data, { org, section: d.section }).values])),
     registrations: doc.registrations.map(r => ({ ...r, ...openRegistration(vault, { ...r, organization_id: org }) })),
+    // the submission's id is only the key to the signature, not information about the person
+    signatures: (doc.signatures ?? []).map(({ submission_id: submission, ...g }) => ({ ...g, image: signature({ ...g, submission_id: submission }) })),
   }
 }
 
-export default async function sensitive (app, { db, vault }) {
+/** what Authentik stores about a login (Art. 15): null without a login or when Authentik can't be asked */
+export async function authentikData (authentik, uuid) {
+  if (!uuid || !authentik?.configured) {
+    return null
+  }
+  const u = await authentik.userByUuid(uuid).catch(() => null)
+  if (!u) {
+    return null
+  }
+  return {
+    username: u.username, name: u.name, email: u.email, active: u.is_active !== false, joined: u.date_joined ?? null,
+    last_login: u.last_login ?? null, groups: (u.groups_obj ?? []).map(g => g.name).toSorted(),
+  }
+}
+
+export default async function sensitive (app, { db, vault, authentik = null }) {
   function needVault () {
     if (!vault.configured) {
       throw new HttpError(503, 'Der Schlüssel für vertrauliche Daten fehlt auf dem Server (DATA_KEY).')
@@ -205,7 +229,7 @@ export default async function sensitive (app, { db, vault }) {
       }
       return (await tx`select public.person_export(${req.params.id}::uuid) as doc`)[0].doc
     })
-    const result = openExport(vault, doc)
+    const result = { ...openExport(vault, doc), authentik: await authentikData(authentik, doc.person.account_id) }
     await db.logEvent(doc.person.organization_id, req.claims.sub, 'privacy.export', 'privacy',
       `Datenauskunft: ${doc.person.first_name} ${doc.person.last_name}`, {}, { person_id: req.params.id })
     const slug = `${doc.person.first_name}-${doc.person.last_name}`.normalize('NFKD').replaceAll(/[^\w-]+/g, '').toLowerCase()
@@ -217,7 +241,7 @@ export default async function sensitive (app, { db, vault }) {
     needVault()
     const me = req.claims.sub
     const own = await db.asUser(req.claims, async tx => {
-      const ids = (await tx`select id from public.persons p where app.can_act_for(p.id)`).map(r => r.id)
+      const ids = (await tx`select id from public.persons p where app.can_act_for(p.id)`).map(row => row.id)
       const persons = []
       for (const id of ids) {
         persons.push((await tx`select public.person_export(${id}::uuid) as doc`)[0].doc)
@@ -238,11 +262,16 @@ export default async function sensitive (app, { db, vault }) {
       logins_log: await tx`select at, action, details from public.login_log where account_id = ${me} order by at`,
       activity: await tx`select at, action, area from public.activity_log where by = ${me} order by at`,
     }))
+    // logged like any other data export, in every organization the exported persons belong to
+    for (const org of new Set(own.persons.map(d => d.person.organization_id))) {
+      await db.logEvent(org, me, 'privacy.export', 'privacy', 'Eigene Datenauskunft (Mein Konto)', { persons: own.persons.length })
+    }
     reply.header('content-disposition', 'attachment; filename="meine-daten.json"')
     return {
       format: 'sms-datenauskunft/1',
       created_at: new Date().toISOString(),
       ...account,
+      authentik: await authentikData(authentik, me),
       persons: own.persons.map(d => openExport(vault, d)),
     }
   })

@@ -87,7 +87,9 @@ Old backups still need the old key: keep it as long as those backups are kept (B
 
 - **Access (Art. 15) and portability (Art. 20):** "Meine Daten herunterladen" on Mein Konto (the login and every
   person it acts for) and the Datenauskunft button on a member page (family and member administration), as JSON with
-  decrypted values.
+  decrypted values: master data, health/bank data, emergency contacts, family, groups, history, Halstücher,
+  registrations, attendance, fees, documents (file details), signatures (as images), photo tags, the change history,
+  Führungszeugnis inspections and what Authentik stores about the login. Every export is logged.
 - **Rectification (Art. 16):** the family edits its own data in the app; the rest the member administration.
 - **Erasure (Art. 17):** deleting a person in the app deletes the record with health and bank data, emergency
   contacts, household and group memberships, history, Halstücher, attendance and documents, and the change history; fee
@@ -118,7 +120,8 @@ Verwaltung → Datenschutz, settings in `organizations.settings.privacy`:
 `public.retention_overview(org)` lists every kind with what is due, `public.apply_retention(org, kinds)` deletes it (one
 entry in the activity log). "Ehemalig" needs a leaving date (`member_until`; the database refuses it without), so every
 former member becomes due. When a person is deleted, its fee entries stay without the reference to it until
-`finance_years` has passed. A login in Authentik is not deleted with the person: the Authentik administration removes it.
+`finance_years` has passed. A login in Authentik is not deleted with the person (the service account may not delete users): Verwaltung → Zugänge
+marks it "Person gelöscht" until the Authentik administration has removed it and it is marked as done there.
 
 ## Third parties and transport
 

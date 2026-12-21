@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Datenauskunft vollständig (#27): Sie enthält jetzt auch Dokumente (Angaben zur Datei), Unterschriften (als Bild), Markierungen auf Fotos, den Änderungsverlauf, Einsichtnahmen in Führungszeugnisse und die Daten des Logins in Authentik; die eigene Auskunft unter „Mein Konto“ wird protokolliert. Wird eine Person mit Login gelöscht, steht der Login unter Verwaltung → Zugänge als „Person gelöscht“, bis er in Authentik gelöscht und hier als erledigt markiert ist.
+
 - Löschfristen für alle Daten (#10): Automatisches Löschen ist jetzt standardmäßig an. Neu gelöscht werden ehemalige Mitglieder ganz (Standard 36 Monate nach dem Austritt), Kontaktdaten der Anmeldenden und Namen von Gästen (12 Monate nach dem Termin), Unterschriften (36 Monate), Beitragseinträge und SEPA-Dateien (10 Jahre nach Jahresende) und Dokumente je Tag (Frist unter Organisation → Dokument-Tags). „Ehemalig“ geht nur noch mit Austrittsdatum. Beitragseinträge bleiben beim Löschen einer Person ohne Namen erhalten; Dateien und Profilbilder gelöschter Einträge räumt der Server in derselben Nacht weg.
 
 ## 2026.12.21+3 – 21.12.2026

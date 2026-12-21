@@ -140,16 +140,19 @@ export default async function admin (app, { db, mailers, authentik, accessGroup 
   app.get('/api/admin/logins', async req => {
     const org = req.query.org
     await requirePermission(db, req.claims, org, 'org.admin', 'persons.write')
-    const { roles, persons, households, blocks, accounts, invitations } = await db.asService(async tx => ({
+    const { roles, persons, households, blocks, leftovers, accounts, invitations } = await db.asService(async tx => ({
       roles: await tx`select key, name, color, authentik_group from public.roles where organization_id = ${org} order by sort`,
       persons: await tx`select id, first_name, last_name, account_id, status, member_until from public.persons
                         where organization_id = ${org} and account_id is not null`,
       households: await tx`select l.account_id, h.id, h.name from public.household_logins l
                            join public.households h on h.id = l.household_id where l.organization_id = ${org}`,
       blocks: await tx`select account_id from public.login_blocks where organization_id = ${org} and reason = 'blocked'`,
+      // logins whose person was deleted (#27): the Authentik administration deletes them, or they are linked again
+      leftovers: await tx`select account_id, person_name, deleted_at from public.login_leftovers where organization_id = ${org}`,
       accounts: await tx`select a.id, a.email, a.name, a.last_seen_at from public.accounts a
                          where a.id in (select account_id from public.persons where organization_id = ${org} and account_id is not null)
-                            or a.id in (select account_id from public.household_logins where organization_id = ${org})`,
+                            or a.id in (select account_id from public.household_logins where organization_id = ${org})
+                            or a.id in (select account_id from public.login_leftovers where organization_id = ${org})`,
       invitations: await tx`select i.id, i.person_id, i.email, i.link, i.expires_at, i.created_at, p.first_name, p.last_name
                             from public.login_invitations i join public.persons p on p.id = i.person_id
                             where i.organization_id = ${org} and i.accepted_at is null and i.expires_at > now()
@@ -174,6 +177,9 @@ export default async function admin (app, { db, mailers, authentik, accessGroup 
     }
     for (const b of blocks) {
       login(b.account_id, {}).blocked = true
+    }
+    for (const l of leftovers) {
+      login(l.account_id, {}).person_deleted = { name: l.person_name, at: l.deleted_at }
     }
     await Promise.all(roles.filter(r => r.authentik_group).map(async role => {
       for (const u of await authentik.groupMembers(role.authentik_group)) {
@@ -436,6 +442,22 @@ export default async function admin (app, { db, mailers, authentik, accessGroup 
     req.log.info({ person: person.id, by: req.claims.sub }, 'login unlinked')
     await db.logEvent(person.organization_id, req.claims.sub, 'login.unlink', 'logins', `${person.first_name} ${person.last_name}`,
       {}, { person_id: person.id })
+    return { ok: true }
+  })
+
+  /** a login whose person was deleted (#27): the administration has dealt with it (deleted in Authentik, or keeps it) */
+  app.delete('/api/admin/logins/:uuid/leftover', async req => {
+    const org = req.query.org
+    await requirePermission(db, req.claims, org, 'org.admin', 'persons.write')
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.uuid)) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
+    }
+    const removed = await db.asService(tx => tx`
+      delete from public.login_leftovers where organization_id = ${org} and account_id = ${req.params.uuid} returning person_name`, req.claims.sub)
+    if (removed.length === 0) {
+      throw new HttpError(404, 'Für diesen Login ist nichts offen.')
+    }
+    await db.logEvent(org, req.claims.sub, 'login.leftover_done', 'logins', removed[0].person_name, {}, { account_id: req.params.uuid })
     return { ok: true }
   })
 
