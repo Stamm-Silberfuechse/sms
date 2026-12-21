@@ -2,7 +2,8 @@
   <div data-test="file-tags">
     <v-card-text class="pb-0 text-medium-emphasis">
       Mit diesen Tags ordnest du die Dateien, die am Mitglied hochgeladen werden (z. B. Foto-Einverständniserklärung). Führungszeugnisse werden nicht als Datei abgelegt: am Mitglied wird nur die Einsichtnahme eingetragen.
-      Ein Tag, zu dem es noch Dateien gibt, lässt sich nicht löschen.
+      Ein Tag, zu dem es noch Dateien gibt, lässt sich nicht löschen. Mit einer Löschfrist werden die Dateien ehemaliger Mitglieder so
+      viele Monate nach dem Austritt gelöscht; ohne Frist bleiben sie, bis die Person selbst gelöscht wird (Verwaltung → Datenschutz).
     </v-card-text>
 
     <v-list>
@@ -10,6 +11,7 @@
         v-for="t in tags"
         :key="t.id"
         :data-test="`tag-${t.name}`"
+        :subtitle="t.retention_months === null ? 'ohne eigene Löschfrist' : `löschen ${t.retention_months} Monate nach dem Austritt`"
         :title="t.name"
       >
         <template #prepend><v-icon class="mr-2" color="primary" icon="mdi-tag-outline" /></template>
@@ -34,7 +36,7 @@
           />
 
           <v-btn
-            aria-label="Umbenennen"
+            aria-label="Bearbeiten"
             color="primary"
             icon="mdi-pencil-outline"
             size="small"
@@ -66,7 +68,7 @@
       v-model="editing"
       :max-width="420"
       :on-submit="save"
-      :title="draft.id ? 'Tag umbenennen' : 'Neuer Tag'"
+      :title="draft.id ? 'Tag bearbeiten' : 'Neuer Tag'"
     >
       <v-text-field
         v-model="draft.name"
@@ -74,6 +76,17 @@
         data-test="tag-name"
         label="Name"
         :rules="[(v: string) => !!v?.trim() || 'Bitte ausfüllen']"
+      />
+
+      <v-text-field
+        v-model="draft.retention"
+        data-test="tag-retention"
+        hint="Leer: keine eigene Frist"
+        label="Löschfrist nach dem Austritt (Monate)"
+        min="0"
+        persistent-hint
+        :rules="[(v: string) => v === '' || (/^\d+$/.test(v) && Number(v) <= 240) || 'Ganze Monate, 0 bis 240']"
+        type="number"
       />
     </FormDialog>
   </div>
@@ -88,16 +101,16 @@
   import { describeError, supabase } from '@/plugins/supabase'
   import { useSessionStore } from '@/stores/session'
 
-  interface Tag { id: string, name: string, position: number }
+  interface Tag { id: string, name: string, position: number, retention_months: number | null }
 
   const session = useSessionStore()
   const notify = useNotify()
   const tags = ref<Tag[]>([])
   const editing = ref(false)
-  const draft = reactive({ id: '', name: '' })
+  const draft = reactive({ id: '', name: '', retention: '' })
 
   async function load () {
-    const { data, error } = await supabase.from('file_tags').select('id, name, position').eq('organization_id', session.org!.id).order('position').order('name')
+    const { data, error } = await supabase.from('file_tags').select('id, name, position, retention_months').eq('organization_id', session.org!.id).order('position').order('name')
     if (error) {
       notify.error(describeError(error))
       return
@@ -108,14 +121,16 @@
   function edit (t: Tag | null) {
     draft.id = t?.id ?? ''
     draft.name = t?.name ?? ''
+    draft.retention = t?.retention_months === null || t?.retention_months === undefined ? '' : String(t.retention_months)
     editing.value = true
   }
 
   async function save (): Promise<boolean> {
     const name = draft.name.trim()
+    const retention_months = String(draft.retention).trim() === '' ? null : Number(draft.retention)
     const { error } = draft.id
-      ? await supabase.from('file_tags').update({ name }).eq('id', draft.id)
-      : await supabase.from('file_tags').insert({ organization_id: session.org!.id, name, position: tags.value.length + 1 })
+      ? await supabase.from('file_tags').update({ name, retention_months }).eq('id', draft.id)
+      : await supabase.from('file_tags').insert({ organization_id: session.org!.id, name, retention_months, position: tags.value.length + 1 })
     if (error) {
       notify.error(error.code === '23505' ? 'Diesen Tag gibt es schon.' : describeError(error))
       return false

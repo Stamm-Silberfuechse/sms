@@ -120,6 +120,46 @@
                   type="number"
                 />
 
+                <v-text-field
+                  v-model.number="settings.contact_months"
+                  hint="Name, E-Mail und Telefon der Anmeldenden und die Namen von Gästen, nach dem Termin"
+                  label="Kontaktdaten in Anmeldungen (Monate)"
+                  min="0"
+                  persistent-hint
+                  :rules="[months]"
+                  type="number"
+                />
+
+                <v-text-field
+                  v-model.number="settings.signature_months"
+                  hint="Unterschriften unter Anmeldungen, nach dem Termin (Nachweis der Einwilligung; Verjährung 3 Jahre)"
+                  label="Unterschriften (Monate)"
+                  min="0"
+                  persistent-hint
+                  :rules="[months]"
+                  type="number"
+                />
+
+                <v-text-field
+                  v-model.number="settings.person_months"
+                  hint="Danach wird ein ehemaliges Mitglied ganz gelöscht, mit Familie, Gruppen, Dateien und Verlauf; Beiträge bleiben ohne Namen"
+                  label="Ehemalige Mitglieder (Monate)"
+                  min="0"
+                  persistent-hint
+                  :rules="[months]"
+                  type="number"
+                />
+
+                <v-text-field
+                  v-model.number="settings.finance_years"
+                  hint="Beitragseinträge und SEPA-Dateien, nach Ende des Jahres (Abgabenordnung: 8 bis 10 Jahre)"
+                  label="Finanzdaten (Jahre)"
+                  min="0"
+                  persistent-hint
+                  :rules="[years]"
+                  type="number"
+                />
+
                 <v-switch
                   v-model="settings.auto"
                   color="primary"
@@ -174,8 +214,10 @@
             </v-expansion-panels>
 
             <p class="text-body-small text-medium-emphasis mt-3 mb-0">
-              Ehemalige ohne Austrittsdatum zählen nicht: das Datum steht in ihren Mitgliedsdaten. Gelöscht werden nur die genannten Angaben,
-              nicht die Person; die Mitgliedschaft selbst löscht die Mitgliederverwaltung auf der Seite der Person.
+              Die Fristen laufen ab dem Austrittsdatum („Mitglied bis“, Pflicht bei „Ehemalig“), dem Ende des Termins oder dem Ende des
+              Jahres. Dokumente haben eine Frist je Tag (Verwaltung → Organisation → Dokument-Tags). Mit den Einträgen gehen auch ihre
+              Dateien und Profilbilder (spätestens in der Nacht danach). Ein Login in Authentik bleibt bestehen: löschen kann ihn nur die
+              Administration von Authentik.
             </p>
           </v-card-text>
         </v-card>
@@ -220,8 +262,18 @@
     former_bank: 'Bankdaten ehemaliger Mitglieder',
     former_clearance: 'Führungszeugnis-Einsichtnahmen ehemaliger Mitglieder (sechs Monate nach Ende der Tätigkeit)',
     registration_health: 'Ernährung, Allergien und Antworten vergangener Anmeldungen',
+    former_document: 'Dokumente ehemaliger Mitglieder (Frist je Tag)',
+    registration_contact: 'Kontaktdaten der Anmeldenden vergangener Termine',
+    registration_guest: 'Namen von Gästen (ohne Mitgliedschaft) vergangener Termine',
+    registration_signature: 'Unterschriften unter vergangenen Anmeldungen',
+    old_fees: 'Beitragseinträge nach Ablauf der steuerlichen Frist',
+    old_sepa: 'SEPA-Dateien nach Ablauf der steuerlichen Frist',
+    former_person: 'Ehemalige Mitglieder (ganz)',
   }
-  const DEFAULTS = { policy_url: '', imprint_url: '', contact: '', health_months: 3, bank_months: 14, registration_months: 3, former_access_months: 3, auto: false }
+  const DEFAULTS = {
+    policy_url: '', imprint_url: '', contact: '', health_months: 3, bank_months: 14, registration_months: 3, former_access_months: 3,
+    contact_months: 12, signature_months: 36, person_months: 36, finance_years: 10, auto: true,
+  }
 
   const session = useSessionStore()
   const notify = useNotify()
@@ -236,6 +288,7 @@
   const secure = computed(() => !!status.value?.key && status.value.clear === 0 && status.value.enforced)
   const url = (v: string) => !v || /^https:\/\/\S+$/.test(v.trim()) || 'Eine Adresse mit https://'
   const months = (v: number) => (Number.isInteger(v) && v >= 0 && v <= 240) || 'Ganze Monate, 0 bis 240'
+  const years = (v: number) => (Number.isInteger(v) && v >= 0 && v <= 30) || 'Ganze Jahre, 0 bis 30'
 
   async function load () {
     const orgId = session.org!.id

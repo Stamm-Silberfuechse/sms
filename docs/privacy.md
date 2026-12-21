@@ -90,7 +90,8 @@ Old backups still need the old key: keep it as long as those backups are kept (B
   decrypted values.
 - **Rectification (Art. 16):** the family edits its own data in the app; the rest the member administration.
 - **Erasure (Art. 17):** deleting a person in the app deletes the record with health and bank data, emergency
-  contacts, household and group memberships, history, Halstücher, attendance and fees, and the change history. Photo tags
+  contacts, household and group memberships, history, Halstücher, attendance and documents, and the change history; fee
+  entries stay without the person (accounting records, see below), the files go with the next storage cleanup (nightly). Photo tags
   lose the person (the photos stay), registrations for events keep the name as it was entered (the registration
   retention removes diet/allergies/answers; delete the registration if it has to go entirely). Logins are deleted in
   Authentik.
@@ -106,11 +107,18 @@ Verwaltung → Datenschutz, settings in `organizations.settings.privacy`:
 | `health_months` | 3 | health data and emergency contacts of former members (status "Ehemalig"), months after `member_until` |
 | `bank_months` | 14 | bank data of former members, months after `member_until` *and* after the last debit (SEPA rulebook: keep the mandate 14 months after the last collection) |
 | `registration_months` | 3 | diet, allergies and answers of registrations, months after the event |
-| `auto` | off | sms-api deletes what is due every night; otherwise "Jetzt löschen" on the page |
+| `clearance_months` | 6 | records of the Führungszeugnis inspection, months after `member_until` |
+| `contact_months` | 12 | name, email, phone and comment of whoever registered, and name/birthday of guests (no member), months after the event; the registration stays for the numbers |
+| `signature_months` | 36 | drawn signatures under registrations, months after the event (proof of consent, regular limitation period) |
+| `person_months` | 36 | the former member as a whole (with everything that belongs to it), months after `member_until` |
+| `finance_years` | 10 | fee entries and SEPA files, years after the end of their year (§ 147 AO: 8 for vouchers, 10 for books) |
+| `file_tags.retention_months` | none | documents of former members per tag (Verwaltung → Organisation → Dokument-Tags), months after `member_until` |
+| `auto` | **on** | sms-api deletes what is due every night, then removes the files of deleted rows (documents, avatars, photos); off: "Jetzt löschen" on the page |
 
-`public.retention_overview(org)` lists what is due, `public.apply_retention(org, kinds)` deletes it (one entry in the
-activity log). Former members without a leaving date are not counted: set the date. Fee records and SEPA files are
-accounting records (§ 147 AO); they stay until the organization deletes them.
+`public.retention_overview(org)` lists every kind with what is due, `public.apply_retention(org, kinds)` deletes it (one
+entry in the activity log). "Ehemalig" needs a leaving date (`member_until`; the database refuses it without), so every
+former member becomes due. When a person is deleted, its fee entries stay without the reference to it until
+`finance_years` has passed. A login in Authentik is not deleted with the person: the Authentik administration removes it.
 
 ## Third parties and transport
 

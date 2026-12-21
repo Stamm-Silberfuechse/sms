@@ -50,6 +50,7 @@ import storageRoutes from './routes/storage.js'
 import tickets from './routes/tickets.js'
 import website from './routes/website.js'
 import { createSecrets } from './secrets.js'
+import { cleanupStorage } from './storage-cleanup.js'
 import { createStorageTarget } from './storage-target.js'
 import { createVault } from './vault.js'
 import { serverVersion } from './version.js'
@@ -198,10 +199,17 @@ async function retention () {
   if (old.count > 0) {
     app.log.info({ deleted: old.count }, 'old notifications removed')
   }
-  const orgs = await db.asService(tx => tx`select id from public.organizations where (settings -> 'privacy' ->> 'auto')::boolean`)
+  // on unless switched off (#10)
+  const orgs = await db.asService(tx => tx`
+    select id from public.organizations where coalesce((settings -> 'privacy' ->> 'auto')::boolean, true)`)
   for (const { id } of orgs) {
     const [{ result }] = await db.asService(tx => tx`select public.apply_retention(${id}) as result`)
-    app.log.info({ org: id, result }, 'retention')
+    // the files of what was deleted (documents, avatars, photos) go in the same run
+    const files = await cleanupStorage({ db, storageUrl, serviceKey, org: id })
+    app.log.info({ org: id, result, files }, 'retention')
+    if (files.removed > 0) {
+      await db.logEvent(id, null, 'cleanup', 'storage', `${files.removed} Dateien`, files)
+    }
   }
 }
 // new self-registrations: a push to those who may approve them (every 2 minutes; the first run only records what waits)

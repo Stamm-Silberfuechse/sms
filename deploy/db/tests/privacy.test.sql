@@ -88,16 +88,17 @@ select throws_ok(format('select * from retention_overview(%L)', pg_temp.id('org'
 select throws_ok(format('select apply_retention(%L)', pg_temp.id('org')), '42501', null, 'and deletes it');
 select pg_temp.as_login('00000000-0000-4000-8000-0000000000d1', '["admin"]');
 select results_eq(format('select kind, count from retention_overview(%L) order by kind', pg_temp.id('org')),
-  $$values ('former_bank', 0), ('former_clearance', 0), ('former_health', 1), ('registration_health', 1)$$,
+  $$values ('former_bank', 0), ('former_clearance', 0), ('former_document', 0), ('former_health', 1), ('former_person', 0), ('old_fees', 0),
+          ('old_sepa', 0), ('registration_contact', 0), ('registration_guest', 0), ('registration_health', 1), ('registration_signature', 0)$$,
   'due: health of the former member (left 13 months ago), the old registration; bank not (debited 2 months ago)');
 select is(apply_retention(pg_temp.id('org'), array['former_health', 'registration_health']),
-  '{"former_bank": 0, "former_clearance": 0, "former_health": 1, "registration_health": 1}'::jsonb, 'deleting reports what went');
+  '{"former_bank": 0, "former_clearance": 0, "former_document": 0, "former_health": 1, "former_person": 0, "old_fees": 0, "old_sepa": 0, "registration_contact": 0, "registration_guest": 0, "registration_health": 1, "registration_signature": 0}'::jsonb, 'deleting reports what went');
 reset role;
 select is((select count(*)::int from person_details where person_id = pg_temp.id('former')) + (select count(*)::int from emergency_contacts where person_id = pg_temp.id('former')),
   1, 'health data and emergency contacts are gone, the bank data stays');
 select is((select diet || allergies || answers::text from event_registrations where id = pg_temp.id('reg')), '{}', 'the registration keeps no diet, allergies, answers');
 select is((select changes from activity_log where action = 'privacy.retention' and organization_id = pg_temp.id('org')),
-  '{"former_bank": 0, "former_clearance": 0, "former_health": 1, "registration_health": 1}'::jsonb, 'one entry in the activity log instead of one per row');
+  '{"former_bank": 0, "former_clearance": 0, "former_document": 0, "former_health": 1, "former_person": 0, "old_fees": 0, "old_sepa": 0, "registration_contact": 0, "registration_guest": 0, "registration_health": 1, "registration_signature": 0}'::jsonb, 'one entry in the activity log instead of one per row');
 
 -- 5. data export: the family and the administration, nobody else
 set local role authenticated;
