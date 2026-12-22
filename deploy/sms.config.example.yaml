@@ -32,6 +32,11 @@ platform:
     # Blueprints: sms-<name>-enrollment.yaml (flow, group; the login gate keeps groups marked sms.pending out).
     # registration_flow: sms-beta-registrierung
     # pending_group: "SMS Beta Wartend"
+    # Sign-in with Google (#42): the slug of authentik's Google source (vps-stacks: authentik/enable-google.sh) and the slug of
+    # this installation's authentik application (default: client_id). Shows "Mit Google registrieren" and, in Mein Konto,
+    # "Mit Google verbinden". Google accounts are never merged with existing logins by e-mail; each login links its own.
+    # google_source: google
+    # application: sms
 
 organizations:
   - slug: beispielstamm             # lowercase, used in URLs and in the login token

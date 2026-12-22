@@ -48,6 +48,15 @@
               @click="openFlow('security')"
             />
 
+            <v-list-item
+              v-if="google"
+              data-test="google-link"
+              :href="google"
+              prepend-icon="mdi-google"
+              subtitle="Danach kannst du dich auch mit deinem Google-Konto anmelden"
+              title="Mit Google verbinden"
+            />
+
             <v-list-item prepend-icon="mdi-logout-variant" subtitle="Alle Geräte müssen sich neu anmelden" title="Auf allen Geräten abmelden" @click="signOutEverywhere" />
           </v-list>
         </v-card>
@@ -232,6 +241,7 @@
   import WebsiteConsent from '@/components/website/WebsiteConsent.vue'
   import { confirm } from '@/composables/confirm'
   import { useNotify } from '@/composables/notify'
+  import { googleUrl, useConfig } from '@/config'
   import { logout, renewProfile } from '@/plugins/auth'
   import { describeError, supabase } from '@/plugins/supabase'
   import { useSessionStore } from '@/stores/session'
@@ -246,6 +256,8 @@
   ]
 
   const session = useSessionStore()
+  // link a Google account to this login (#42); null when the installation has no Google sign-in
+  const google = googleUrl(useConfig())
   const route = useRoute()
   const router = useRouter()
   const tab = computed(() => (route.name === 'history' && session.persons.length > 0 ? 'history' : 'account'))

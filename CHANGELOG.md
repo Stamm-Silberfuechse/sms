@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Anmelden mit Google (sobald die Installation es eingerichtet hat): neue Zugänge warten auf Freigabe, bestehende verbinden Google unter Mein Konto; ein Google-Konto wird nie automatisch mit einem anderen Zugang zusammengeführt. (#42)
+
 - Dokumentation unter docs.sms.stamm-silberfuechse.de: Nutzung, Verwaltung, Betrieb und Entwicklung. (#44)
 
 - Genderneutrale Texte: z. B. „Absendeadresse“ statt „Absender“, „Kosten je Person“, „Fotograf*in“, „Kontoinhaber*in“, „Anmeldename“; Meldungen von Server und Datenbank ebenso. (#40)

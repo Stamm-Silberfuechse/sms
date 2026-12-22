@@ -697,6 +697,10 @@ def frontend_config(args):
         'branding': {'primary': first.get('primary'), 'primaryDark': first.get('primary_dark'), 'logo': first.get('logo')},
         'deployment': platform.get('deployment') or {},
     }
+    authentik = platform.get('authentik') or {}
+    if authentik.get('google_source'):  # sign-in with Google (#42), once authentik/enable-google.sh ran
+        app = authentik.get('application') or authentik.get('client_id', 'sms')
+        out['google'] = {'source': authentik['google_source'], 'application': app}
     print(json.dumps(out, indent=2, ensure_ascii=False))
 
 

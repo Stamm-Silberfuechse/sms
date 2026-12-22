@@ -41,6 +41,20 @@
         <v-btn block variant="tonal" @click="restart">Noch einmal versuchen</v-btn>
       </div>
 
+      <template v-if="google && props.flow === 'registration' && state?.challenge?.component !== 'done'">
+        <div class="d-flex align-center ga-3 my-4 text-medium-emphasis">
+          <v-divider />oder<v-divider />
+        </div>
+
+        <v-btn
+          block
+          data-test="google-register"
+          :href="google"
+          prepend-icon="mdi-google"
+          variant="outlined"
+        >Mit Google registrieren</v-btn>
+      </template>
+
       <div class="text-center mt-4">
         <router-link class="text-primary" :to="{ name: 'login' }">Zurück zur Anmeldung</router-link>
       </div>
@@ -54,7 +68,7 @@
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import FlowRunner from '@/components/flow/FlowRunner.vue'
-  import { useConfig } from '@/config'
+  import { googleUrl, useConfig } from '@/config'
   import { login } from '@/plugins/auth'
   import { ApiError } from '@/utils/api'
   import { publicFlows } from '@/utils/flows'
@@ -63,6 +77,8 @@
   const route = useRoute()
   const config = useConfig()
   const logo = config.branding?.logo
+  // a new login with a Google account (#42): Authentik creates it, waiting for approval like this form's
+  const google = googleUrl(config)
   const state = ref<FlowState | null>(null)
   const loading = ref(false)
   const busy = ref(false)
