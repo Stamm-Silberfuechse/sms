@@ -469,7 +469,8 @@ works too, just without the commit); the database's state is its last migration.
 
 | Level | Command |
 |---|---|
-| database (pgTAP, rolled back): access rules, recipients, invitations, photos, registrations, history, templates | `python3 sms-admin.py test` |
+| database (pgTAP, rolled back): access rules, recipients, invitations, photos, registrations, history, templates; `meta.test.sql` checks every table and function (row-level security, nothing for `anon`, `search_path` of security definer functions, views as invoker) | `python3 sms-admin.py test` |
+| tokens: another installation's, forged (no signature, changed claims), expired, and the public key at Realtime are refused | `python3 check-tokens.py` |
 | app units (Vitest) | `yarn test` |
 | sms-api units (node --test) | `cd api && npm ci && npm test` |
 | browser, end to end against this installation | `AUTHENTIK_ADMIN_TOKEN=… ../e2e/run.sh` (see `../e2e/README.md`) |
