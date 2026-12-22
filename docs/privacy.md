@@ -76,9 +76,12 @@ Old backups still need the old key: keep it as long as those backups are kept (B
 - The change history and the activity log record *that* an encrypted field was set, changed or removed
   (`{"sealed": true, "action": "changed"}`, for the activity log with the field names), never the value. Triggers on
   `audit_log` and `activity_log` mask them, whatever wrote the row.
-- Reading health or bank data (member page, lists, registrations, SEPA), exporting lists with such columns, data
-  exports and deletions by retention are logged (Verwaltung → Protokoll, topic "Datenschutz"), so it stays traceable who
+- Reading health or bank data (member page, lists, registrations with their diet, allergies and answers, SEPA), exporting
+  lists with such columns (reported only by who may read those sections), data exports (also the own one in Mein Konto)
+  and deletions by retention are logged (Verwaltung → Protokoll, topic "Datenschutz"), so it stays traceable who
   accessed what (Art. 5 (2)).
+- A SEPA run is deleted only within 7 days and while it is not booked in the ledger; later it is marked as cancelled
+  with a reason and kept (§ 147 AO), until the retention of finance records removes it.
 - Deleting a person removes the changed values from all activity log entries about them; who did what and when stays
   for the year the log is kept. Their change history is deleted with them.
 - sms-api's own log (`docker logs sms-dev-api-1`) has request paths and ids, no bodies.
