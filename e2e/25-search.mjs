@@ -25,13 +25,15 @@ console.log('1. Open, search, jump')
   await page.keyboard.press('Escape')
 
   // from one member page to another: the page shows the new one (#145)
-  const [other] = await rest(page, `persons?id=neq.${kid.id}&select=id,first_name,last_name&last_name=neq.${encodeURIComponent(kid.last_name)}&limit=1`)
+  const [other] = await rest(page, `persons?id=neq.${kid.id}&select=id,first_name,last_name,nickname&last_name=neq.${encodeURIComponent(kid.last_name)}&limit=1`)
   await page.keyboard.press('Control+k')
   await input(page).fill(`${other.first_name} ${other.last_name}`)
   await palette(page).getByText(`${other.first_name} ${other.last_name}`).first().waitFor({ timeout: 10_000 })
   await page.keyboard.press('Enter')
   await page.waitForURL(new RegExp(`/mitglieder/${other.id}$`), { timeout: 10_000 })
-  await page.getByRole('heading', { name: `${other.first_name} ${other.last_name}` }).first().waitFor({ timeout: 10_000 })
+  // the heading carries the Fahrtenname like fullName(): Vorname „Fahrtenname“ Nachname
+  const heading = other.nickname ? `${other.first_name} „${other.nickname}“ ${other.last_name}` : `${other.first_name} ${other.last_name}`
+  await page.getByRole('heading', { name: heading }).first().waitFor({ timeout: 10_000 })
   check(true, 'from a member to another member the page shows the other one')
 
   await page.goto(APP + '/kalender')
