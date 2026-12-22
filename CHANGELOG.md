@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Rollentausch („Ansehen als …“) ist wieder schnell: Die Mitgliederliste lud als „Mitglied“ oder „Kassenwart“ bis zu 11 Sekunden und brach unter Last ab, jetzt unter einer halben. (#38)
+
 - Auf dem Desktop stehen Brotkrumen, Seitentitel und Inhalt enger beieinander; der Inhalt beginnt weiter oben. (#41)
 
 - Verschlüsselte Daten sind jetzt an ihren Datensatz gebunden (#12): Gesundheits- und Bankdaten an die Person, Ernährung, Allergien und Antworten an die Anmeldung; je Organisation und Zweck ein eigener Schlüssel. Ein Wert, der in einen anderen Datensatz kopiert wird, lässt sich nicht mehr öffnen, und in die verschlüsselten Felder schreibt nur noch der Server. Nach dem Update einmal `sms-admin.py seal` ausführen (stellt die vorhandenen Werte um).

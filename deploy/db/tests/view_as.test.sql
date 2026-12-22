@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(24);
+select plan(26);
 
 select app.apply_config('{"slug": "test-va", "name": "Stamm V",
   "roles": [{"key": "admin", "name": "Administrator", "permissions": ["all"]},
@@ -29,6 +29,10 @@ select ok(app.can(pg_temp.id('org'), 'groups.write'), 'as Leitung: what Leitung 
 select ok(not app.can(pg_temp.id('org'), 'fees.read'), 'but nothing else');
 select is(app.my_roles(pg_temp.id('org')), array['leitung'], 'the role list is the chosen one');
 select is(public.view_as_info() ->> 'current', 'leitung', 'the switch knows what is shown');
+select ok(current_setting('sms.view_as_roles', true)::jsonb ? pg_temp.id('org')::text, 'the swapped roles are worked out once per request (#38)');
+select set_config('request.headers', '{"x-sms-view-as": "kasse"}', true);
+select is(app.my_roles(pg_temp.id('org')), array['kasse'], 'another swap in the same transaction is not answered from that');
+select set_config('request.headers', '{"x-sms-view-as": "leitung"}', true);
 
 select set_config('request.headers', '{"x-sms-view-as": "member"}', true);
 select ok(not app.can(pg_temp.id('org'), 'groups.write'), 'as member: no rights');
