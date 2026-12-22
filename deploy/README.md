@@ -618,3 +618,17 @@ images, GitHub Actions), at most 5 open each; Each such PR runs the CI like any 
 `scripts/check.sh` and the tests are green, like every other PR (squash); only version bumps that change something visible need a CHANGELOG line. The runner
 is on demand, so start it (`cd /opt/stacks/gh-runner && docker compose up -d`) for the checks and stop it afterwards. The alerts and automatic security updates are
 switched on in the repository settings (Settings → Advanced Security), not by this file.
+
+**Image scan (trivy, #13).** Once a month, and after merging the Dependabot PRs for `compose.yaml`, scan what runs (high and critical only):
+
+```sh
+for img in $(docker compose images --format json | python3 -c 'import json,sys; print(*{i["Repository"]+":"+i["Tag"] for i in json.load(sys.stdin)})'); do
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.69.1 image --quiet --scanners vuln --severity HIGH,CRITICAL "$img"
+done
+```
+
+Our own image (sms-api) has to come out clean: rebuild it (`build-api.sh` pulls the pinned base) or add an `overrides` entry in `api/package.json`.
+The other images are the makers' own; a newer tag is the only lever. State on 2026-12-22 (no critical anywhere): PostgREST 0; rclone 4 high (busybox, x/net;
+newest release); Postgres 13 high (OpenSSL, busybox in Alpine); Storage 31 high (mostly `tar` and `undici` inside it); Realtime 107 high (Debian base, 93 without
+a fix). The newest tags of each (Realtime 2.194.3, Storage 1.112.28, Postgres 17.12.0.012) had the same counts. None of these services is reachable directly
+from the internet: Caddy passes only the API paths through, and Storage/Realtime/PostgREST check the token on every request.
