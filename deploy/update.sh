@@ -48,6 +48,8 @@ AFTER=$(git rev-parse --short HEAD)
 echo "$BEFORE -> $AFTER"
 
 echo "== services"
+# keys of their own for Realtime (#16): an older .env gets them (keeps every other secret, refreshes the Authentik keys)
+grep -q '^REALTIME_JWT_JWKS=' .env || python3 generate-env.py >/dev/null
 # new images of the services (database, PostgREST, Realtime, Storage, gateway) as named in compose.yaml
 docker compose pull --quiet --ignore-buildable
 sh ./build-api.sh >/dev/null

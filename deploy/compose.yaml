@@ -96,10 +96,16 @@ services:
       DB_NAME: postgres
       DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
       DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:?missing in .env}
-      API_JWT_SECRET: ${JWT_SECRET:?missing in .env}
-      API_JWT_JWKS: ${JWT_JWKS}
+      # keys of its own (#16): only Authentik's, so only logged-in users can connect (the public ANON_KEY is refused);
+      # generate-env.py writes them, deploy/update.sh adds them to an older .env. The tenant is re-created from these on every start.
+      API_JWT_SECRET: ${REALTIME_JWT_SECRET:?missing in .env, run generate-env.py}
+      API_JWT_JWKS: ${REALTIME_JWT_JWKS:?missing in .env, run generate-env.py}
       SECRET_KEY_BASE: ${REALTIME_SECRET_KEY_BASE:?missing in .env}
-      METRICS_JWT_SECRET: ${JWT_SECRET}
+      METRICS_JWT_SECRET: ${REALTIME_JWT_SECRET}
+      # deliberate limits for one organization's members (the app opens at most four channels)
+      TENANT_MAX_CONCURRENT_USERS: "200"
+      TENANT_MAX_JOINS_PER_SECOND: "20"
+      TENANT_MAX_CHANNELS_PER_CLIENT: "20"
       ERL_AFLAGS: -proto_dist inet_tcp
       DNS_NODES: "''"
       RLIMIT_NOFILE: "10000"

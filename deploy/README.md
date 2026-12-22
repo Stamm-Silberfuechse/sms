@@ -45,6 +45,11 @@ see below), Studio, analytics/Logflare, imgproxy, edge functions. Idle footprint
    handle_path /realtime/v1/*     { rewrite * /socket{uri} reverse_proxy 127.0.0.1:8131 { header_up Host realtime-dev.sms } }
    ```
    Realtime takes its tenant from the first label of the Host header, hence `realtime-dev.…`.
+   Realtime accepts only logged-in users (#16): it gets keys of its own (`REALTIME_JWT_JWKS` = only Authentik's keys,
+   `REALTIME_JWT_SECRET` = a random key nothing signs with), so the public `ANON_KEY` is refused when connecting and the app
+   connects with the user's access token. The tenant is re-created from these on every start of the container, with the limits
+   set in `compose.yaml` (`TENANT_MAX_*`). After rotating Authentik's signing key run `generate-env.py` again (without arguments,
+   it reads issuer and URL from `.env`) and recreate the services.
 5. **Database schema:** `python3 sms-admin.py migrate` applies `db/migrations/*.sql` (tracked in
    `app.schema_migrations`, each file in one transaction) and re-applies `db/grants.sql`.
    `python3 sms-admin.py test` runs the access tests in `db/tests/` (pgTAP, rolled back).
