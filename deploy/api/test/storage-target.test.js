@@ -123,7 +123,7 @@ test('a move: copy, then switch over, then the new target is the current one', a
   await target.startMove(s3, 'user-1')
   assert.ok(calls.some(c => c[0] === 'copyAsync' && c[1] === 'current:/data/sms-storage' && c[2] === 'next:files/sms/sms-storage'))
   assert.equal(row().job.state, 'copying')
-  assert.equal(row().next.secret_enc.startsWith('v1:'), true)
+  assert.equal(row().next.secret_enc.startsWith('v2:'), true)
   assert.equal(JSON.stringify(row().next).includes('sk-geheimer-wert'), false)
 
   const status = await target.status()

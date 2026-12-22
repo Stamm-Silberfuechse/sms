@@ -45,7 +45,7 @@ let healthBefore
   healthBefore = read.persons[kid.id]?.health ?? null
   await apiCall(parent, 'PUT', `/api/sensitive/persons/${kid.id}/health`, { data: { ...healthBefore, allergies: 'E2E Pollen' } })
   const [row] = await rest(parent, `person_details?person_id=eq.${kid.id}&section=eq.health&select=data`)
-  check(Object.values(row.data).every(v => /^enc:v1:[0-9a-f]{8}:/.test(v)) && !JSON.stringify(row).includes('Pollen'),
+  check(Object.values(row.data).every(v => /^enc:v2:[0-9a-f]{8}:/.test(v)) && !JSON.stringify(row).includes('Pollen'),
     'the database (and every backup of it) holds only ciphertext')
   let refused = false
   try {
@@ -68,7 +68,7 @@ let healthBefore
   const doc = JSON.parse(await (await import('node:fs/promises')).readFile(await file.path(), 'utf8'))
   check(doc.format === 'sms-datenauskunft/1' && doc.person.id === kid.id && doc.details.health?.allergies === 'E2E Pollen',
     'Datenauskunft: the member\'s data, health data decrypted', file.suggestedFilename())
-  check(!JSON.stringify(doc).includes('enc:v1:'), 'no ciphertext in the export')
+  check(!JSON.stringify(doc).includes('enc:v'), 'no ciphertext in the export')
 
   await parent.goto(`${APP}/konto`)
   await parent.getByText('Fragen zum Datenschutz').waitFor({ timeout: 15_000 })

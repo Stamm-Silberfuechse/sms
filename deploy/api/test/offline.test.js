@@ -4,7 +4,7 @@ import Fastify from 'fastify'
 import { HttpError } from '../src/errors.js'
 import offline, { deviceLabel, openBundle } from '../src/routes/offline.js'
 import { sealRegistration } from '../src/routes/sensitive.js'
-import { createVault, sealObject } from '../src/vault.js'
+import { context, createVault, sealObject } from '../src/vault.js'
 
 const ORG = '11111111-1111-4111-8111-111111111111'
 const EVENT = '33333333-3333-4333-8333-333333333333'
@@ -14,8 +14,8 @@ function sealedBundle () {
   return {
     id: 'b1', organization_id: ORG, event: { id: EVENT, title: 'Lager' }, fields: [],
     participants: [
-      { first_name: 'Kim', photo_path: 'org/kim.jpg', health: sealObject(vault, { allergies: 'Nüsse' }, { org: ORG, section: 'health' }), registration: null },
-      { first_name: 'Gast', photo_path: null, health: {}, registration: { id: 'r1', ...sealRegistration(vault, ORG, { diet: 'vegetarisch', allergies: '', answers: {} }) } },
+      { person_id: 'kim', first_name: 'Kim', photo_path: 'org/kim.jpg', health: sealObject(vault, { allergies: 'Nüsse' }, { org: ORG, section: 'health', row: 'person:kim' }), registration: null },
+      { first_name: 'Gast', photo_path: null, health: {}, registration: { id: 'r1', ...sealRegistration(vault, ORG, 'r1', { diet: 'vegetarisch', allergies: '', answers: {} }) } },
     ],
   }
 }
@@ -86,7 +86,7 @@ async function incidentServer ({ allowed = true } = {}) {
   const inserted = []
   const logged = []
   const stored = [{ id: 'i1', person_id: null, registration_id: null, person_name: 'Kim', occurred_at: '2026-06-01T10:00:00Z',
-    note: vault.seal('Knie aufgeschürft, Pflaster', `${ORG}|health|incident`) }]
+    note: vault.seal('Knie aufgeschürft, Pflaster', context(ORG, 'health', 'incident', 'incident:i1')) }]
   const db = {
     asUser: async (_claims, fn) => fn(strings => {
       const text = strings.join('?')
@@ -115,7 +115,7 @@ test('incidents: read opened and logged, written sealed, only by the direct lead
   const list = await app.inject({ url: `/api/offline/events/${EVENT}/incidents` })
   assert.equal(list.statusCode, 200)
   assert.equal(list.json()[0].text, 'Knie aufgeschürft, Pflaster')
-  assert.ok(!JSON.stringify(list.json()).includes('enc:v1'), 'no sealed values go out')
+  assert.ok(!JSON.stringify(list.json()).includes('enc:v'), 'no sealed values go out')
   assert.equal(logged.length, 1)
 
   const id = '44444444-4444-4444-8444-444444444444'
@@ -124,10 +124,11 @@ test('incidents: read opened and logged, written sealed, only by the direct lead
   assert.equal(res.statusCode, 200)
   assert.equal(inserted.length, 1)
   assert.equal(inserted[0].actor, 'acc', 'written on behalf of the user')
-  const note = inserted[0].values.find(v => typeof v === 'string' && v.startsWith('enc:v1:'))
+  const note = inserted[0].values.find(v => typeof v === 'string' && v.startsWith('enc:v2:'))
   assert.ok(note, 'the text is sealed')
   assert.ok(!inserted[0].values.includes('Zecke entfernt'), 'never in clear text')
-  assert.equal(vault.open(note, `${ORG}|health|incident`), 'Zecke entfernt')
+  assert.equal(vault.open(note, context(ORG, 'health', 'incident', `incident:${id}`)), 'Zecke entfernt')
+  assert.throws(() => vault.open(note, context(ORG, 'health', 'incident', 'incident:other')), /cannot be decrypted/, 'bound to its incident')
 
   for (const payload of [{ id, occurred_at: '2026-06-01T12:00:00Z', text: '' }, { id: 'x', occurred_at: '2026-06-01', text: 'a' },
     { id, occurred_at: 'gestern', text: 'a' }, { id, occurred_at: '2026-06-01', text: 'a'.repeat(4001) }]) {

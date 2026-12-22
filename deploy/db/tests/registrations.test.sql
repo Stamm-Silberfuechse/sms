@@ -3,6 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
+select set_config('sms.via_api', 'on', true);  -- writes of encrypted columns as sms-api does them (#12)
 select plan(22);
 
 select app.apply_config('{"slug": "test-reg", "name": "Stamm R",
@@ -89,8 +90,9 @@ select results_eq($$select p.first_name || ':' || p.status || ':' || hm.role fro
   where hm.household_id = (select household_id from household_members where person_id = (select person_id from event_registrations where id = pg_temp.id('reg-Ida')))
   order by hm.role, p.first_name$$,
   array['Nina Maria:none:guardian', 'Ben:applicant:child', 'Ida:applicant:child'], 'one household: the contact as guardian, both children as applicants');
-select is((select data from person_details where section = 'health' and person_id = (select person_id from event_registrations where id = pg_temp.id('reg-Ida'))),
-  '{"diet": "enc:v1:00000000:dmVnZXRhcmlzY2g=", "allergies": "enc:v1:00000000:bnVlc3Nl"}'::jsonb, 'diet and allergies become the member''s health data');
+-- the ciphertext is bound to the registration's row (#12): sms-api re-encrypts it into the member's health data, the function copies nothing
+select is((select count(*)::int from person_details where section = 'health' and person_id = (select person_id from event_registrations where id = pg_temp.id('reg-Ida'))),
+  0, 'the function does not copy diet and allergies (sms-api does that, POST /api/sensitive/registrations/:id/to-member)');
 
 -- after the deadline the parent can't cancel any more
 update events set registration_deadline = now() - interval '1 hour' where id = pg_temp.id('event');

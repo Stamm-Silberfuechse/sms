@@ -14,7 +14,7 @@
     python3 sms-admin.py frontend-config      print the app's config.json (from sms.config.yaml and .env)
     python3 sms-admin.py roles                set the database roles' passwords from .env (after generate-env.py --renew roles)
     python3 sms-admin.py seal                 encrypt health/bank data still stored in clear text, and everything
-                                              under an older key after DATA_KEY changed (docs/privacy.md)
+                                              under an older key after DATA_KEY changed or in the old format v1 (docs/privacy.md)
 
 provision talks to Authentik with an admin API token from the environment variable
 AUTHENTIK_ADMIN_TOKEN (it isn't stored anywhere by this tool). The database is reached with
@@ -585,7 +585,8 @@ def seal(_args):
     kid = vault('key-id').strip()
     if not re.fullmatch(r'[0-9a-f]{8}', kid):
         raise SystemExit('unexpected key id from sms-api')
-    current = sql_text(f'enc:v1:{kid}:%')
+    # current = format v2 (bound to the row, #12) with the current key; v1 values and older keys are re-encrypted
+    current = sql_text(f'enc:v2:{kid}:%')
     # every value that isn't encrypted with the current key
     rows = json.loads(
         psql(f"""select json_build_object(
@@ -636,9 +637,12 @@ def seal(_args):
     done = json.loads(vault('files', data=files) or '{}') if files else {'checked': 0, 'reencrypted': 0}
     counts['documents'] = done['reencrypted']
     # rewrite the tables so no old clear-text row versions stay on disk
-    for table in ('person_details', 'event_registrations', 'sepa_runs', 'registration_signatures', 'audit_log', 'activity_log'):
-        psql(f'vacuum full public.{table};')
-    psql('checkpoint;')
+    # (only when something was re-encrypted: update.sh runs this on every update)
+    if sum(counts.values()):
+        tables = ('person_details', 'event_registrations', 'sepa_runs', 'registration_signatures', 'audit_log', 'activity_log')
+        for table in tables:
+            psql(f'vacuum full public.{table};')
+        psql('checkpoint;')
     print('encrypted: ' + ', '.join(f'{v} {k}' for k, v in counts.items()) + f' (key {kid}); constraints validated')
 
 

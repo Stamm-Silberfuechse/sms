@@ -3,6 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
+select set_config('sms.via_api', 'on', true);  -- writes of encrypted columns as sms-api does them (#12)
 select plan(18);
 
 select app.apply_config('{"slug": "test-hist", "name": "Stamm H",
@@ -83,14 +84,14 @@ with s as (insert into registration_submissions (organization_id, event_id, cont
   values (pg_temp.id('org'), pg_temp.id('event'), 'Papa Klein', 'papa@example.org') returning id)
 insert into event_registrations (organization_id, event_id, submission_id, first_name, last_name, birthday)
 select pg_temp.id('org'), pg_temp.id('event'), id, n, 'klein', '2015-03-01' from s, unnest(array['Ida', 'ida ']) n;
-insert into ids select 'reg-ida', id from event_registrations where first_name = 'Ida';
+insert into ids select 'reg-ida', id from event_registrations where first_name = 'Ida' and organization_id = pg_temp.id('org');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-0000000000e8", "role": "authenticated", "sms": {"roles": {"test-hist": ["mv"]}}}', true);
 create temp table taken as select registration_to_member(pg_temp.id('reg-ida')) as person;
 reset role;
 select is((select person from taken), (select id from persons where first_name = 'Ida' and organization_id = pg_temp.id('org')),
   'an existing member is found, not created again');
-select is((select count(distinct person_id)::int from event_registrations where lower(trim(first_name)) = 'ida' and person_id is not null), 1,
+select is((select count(distinct person_id)::int from event_registrations where lower(trim(first_name)) = 'ida' and person_id is not null and organization_id = pg_temp.id('org')), 1,
   'all registrations of that child are linked');
 
 -- a new address without new coordinates drops the old point

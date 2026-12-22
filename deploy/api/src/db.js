@@ -9,7 +9,9 @@ export function createDb (url) {
   /** runs fn(tx) as the user the claims belong to */
   function asUser (claims, fn) {
     return sql.begin(async tx => {
-      await tx`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', ${JSON.stringify(claims)}, true)`
+      // sms.via_api: only sms-api may write the encrypted columns (app.guard_sealed_columns, #12); PostgREST can't set it
+      await tx`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', ${JSON.stringify(claims)}, true),
+        set_config('sms.via_api', 'on', true)`
       return fn(tx)
     })
   }

@@ -27,7 +27,7 @@ const row = helper.page.locator('tr', { hasText: 'E2E Zeltheringe' })
 await row.getByText('Eingereicht').waitFor()
 const [claim] = await rest(helper.page, 'ledger_claims?title=eq.E2E%20Zeltheringe&select=id,status,amount_cents,bank_enc,ledger_receipts(id)')
 check(claim.status === 'submitted' && claim.amount_cents === 4500 && claim.ledger_receipts.length === 1, 'submitted with the amount in cents and one receipt', JSON.stringify({ ...claim, bank_enc: '…' }))
-check(claim.bank_enc.startsWith('enc:v1:') && !claim.bank_enc.includes('DE89'), 'the bank details are encrypted')
+check(claim.bank_enc.startsWith('enc:v2:') && !claim.bank_enc.includes('DE89'), 'the bank details are encrypted')
 check(await helper.page.getByRole('link', { name: 'Kassenbuch' }).count() === 0, 'the helper has no access to the Kassenbuch')
 
 console.log('2. The treasurer checks it')

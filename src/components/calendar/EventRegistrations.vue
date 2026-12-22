@@ -341,7 +341,7 @@
   import { useNotify } from '@/composables/notify'
   import { describeError, supabase } from '@/plugins/supabase'
   import { useSessionStore } from '@/stores/session'
-  import { ApiError, apiImage } from '@/utils/api'
+  import { api, ApiError, apiImage } from '@/utils/api'
   import { download } from '@/utils/csv'
   import { downloadSepa } from '@/utils/finance'
   import { age, formatDate, formatEuro } from '@/utils/format'
@@ -540,12 +540,14 @@
     }))) {
       return
     }
-    const { data, error } = await supabase.rpc('registration_to_member', { registration: r.id })
-    if (error) {
-      notify.error(describeError(error))
+    // through sms-api: it moves diet and allergies into the new member's health data (they are encrypted for the registration, #12)
+    try {
+      const { person } = await api<{ person: string }>(`/sensitive/registrations/${r.id}/to-member`, { method: 'POST' })
+      r.person_id = person
+    } catch (error) {
+      notify.error(error instanceof ApiError ? error.message : 'Das hat nicht geklappt.')
       return
     }
-    r.person_id = data as string
     notify.success(`${r.first_name} ist jetzt in der Mitgliederverwaltung`)
   }
 

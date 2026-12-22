@@ -72,8 +72,13 @@ export function rest (page, path) {
     // like the app: while an administrator looks at it as another role, the requests say so
     const viewAs = sessionStorage.getItem('sms-view-as')
     const res = await fetch(`/rest/v1/${path}`, { headers: { apikey: cfg.supabase.anonKey, authorization: `Bearer ${token}`, ...(viewAs ? { 'x-sms-view-as': viewAs } : {}) } })
-    return res.json()
-  }, path)
+    return { ok: res.ok, status: res.status, body: await res.json() }
+  }, path).then(({ ok, status, body }) => {
+    if (!ok) {
+      console.log(`  ! GET ${path.split('?', 1)[0]}: ${status} ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return body
+  })
 }
 
 /** a PostgREST write as the signed-in user (POST/PATCH/DELETE); returns the rows */
