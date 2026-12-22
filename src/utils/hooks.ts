@@ -35,10 +35,10 @@ export function actionLabel (key: string): string {
   return HOOK_ACTIONS.find(a => a.key === key)?.label ?? key
 }
 
-/** who gets it, as short texts for chips: "Ersteller", "Auslöser", the names of the roles */
+/** who gets it, as short texts for chips: "Ersteller*in", "Auslöser", the names of the roles */
 export function recipientLabels (hook: Pick<Hook, 'to_creator' | 'to_actor' | 'to_roles'>, roleNames: Record<string, string>): string[] {
   return [
-    ...(hook.to_creator ? ['Ersteller'] : []),
+    ...(hook.to_creator ? ['Ersteller*in'] : []),
     ...(hook.to_actor ? ['Wer es ausgelöst hat'] : []),
     ...hook.to_roles.map(key => roleNames[key] ?? key),
   ]

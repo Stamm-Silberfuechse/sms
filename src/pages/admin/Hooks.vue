@@ -116,13 +116,13 @@
         </div>
 
         <div class="full">
-          <div class="text-body-2 mb-1">Empfänger</div>
+          <div class="text-body-2 mb-1">Wer bekommt sie?</div>
 
           <v-checkbox
             v-model="draft.to_creator"
             density="compact"
             hide-details
-            label="Ersteller"
+            label="Ersteller*in"
           />
 
           <v-checkbox
@@ -160,7 +160,7 @@
           type="warning"
           variant="tonal"
         >
-          Wähle mindestens einen Empfänger.
+          Wähle aus, wer sie bekommt.
         </v-alert>
       </div>
     </FormDialog>
@@ -188,7 +188,7 @@
     { title: 'Bereich', key: 'area' },
     { title: 'Ereignis', key: 'event' },
     { title: 'Aktion', key: 'action' },
-    { title: 'Empfänger', key: 'recipients', sortable: false },
+    { title: 'Empfänger*innen', key: 'recipients', sortable: false },
     { title: 'Aktiv', key: 'enabled', sortable: false },
     { title: '', key: 'menu', sortable: false, align: 'end' as const },
   ]
@@ -266,7 +266,7 @@
   async function test (h: Hook) {
     try {
       const r = await api<{ recipients: number, sent: number }>(`/admin/hooks/${h.id}/test?org=${session.org!.id}`, { method: 'POST' })
-      notify.success(`Test: ${r.recipients} Empfänger, ${r.sent} ${h.action === 'mail' ? 'Mails' : 'Pushes'} verschickt.`)
+      notify.success(`Test: ${r.sent} ${h.action === 'mail' ? 'Mails' : 'Pushes'} an ${r.recipients} ${r.recipients === 1 ? 'Person' : 'Personen'} verschickt.`)
     } catch (error) {
       notify.error(error instanceof ApiError ? error.message : 'Der Test hat nicht geklappt.')
     }

@@ -38,7 +38,7 @@ const DEFINITIONS: Array<Omit<OpenPoint, 'count'>> = [
   },
   {
     key: 'fees_open', title: 'Offene Beiträge', icon: 'mdi-account-cash-outline', color: 'warning',
-    hint: 'Beiträge und Teilnehmergebühren, die noch nicht bezahlt sind.', query: { tab: 'dues' },
+    hint: 'Beiträge und Teilnahmegebühren, die noch nicht bezahlt sind.', query: { tab: 'dues' },
   },
 ]
 

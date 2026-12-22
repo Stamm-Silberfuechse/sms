@@ -57,7 +57,7 @@ const LABELS: Record<string, Record<string, string>> = {
     title: 'Titel', starts_at: 'Beginn', ends_at: 'Ende', all_day: 'Ganztägig', end_time_unspecified: 'Ende offen',
     show_in_calendar: 'Im Kalender zeigen', location: 'Ort', calendar_id: 'Kalender', description: 'Beschreibung',
     attachments: 'Anhänge', registration: 'Anmeldung', registration_deadline: 'Anmeldeschluss', registration_state: 'Anmeldung (Zustand)',
-    registration_fee: 'Teilnahmebeitrag', registration_limit: 'Teilnehmerzahl', registration_info: 'Hinweise zur Anmeldung',
+    registration_fee: 'Teilnahmebeitrag', registration_limit: 'Plätze', registration_info: 'Hinweise zur Anmeldung',
     registration_fields: 'Anmeldefelder', registration_slug: 'Anmeldelink', series_id: 'Serie', external_ref: 'Import-Kennung',
     in_chronik: 'In der Chronik', google_event_id: 'Google-Termin', report_html: 'Fahrtenbericht', report_author_person_id: 'Bericht von', report_author_name: 'Bericht von',
     report_public: 'Bericht öffentlich', report_updated_at: 'Bericht aktualisiert', cover_photo_id: 'Titelbild', cover_focus_y: 'Bildausschnitt des Titelbilds', feed_enabled: 'Live-Feed', awards_enabled: 'Auszeichnungen verleihen',
@@ -71,7 +71,7 @@ const LABELS: Record<string, Record<string, string>> = {
     caption: 'Bildunterschrift', camera: 'Kamera', original_name: 'Dateiname',
     taken_at_source: 'Herkunft der Aufnahmezeit', taken_at: 'Aufgenommen', review: 'Prüfung', path: 'Bild', thumbnail_path: 'Vorschaubild',
     width: 'Breite', height: 'Höhe', size: 'Dateigröße', gallery_id: 'Galerie', faces_checked: 'Personen fertig markiert',
-    photographer_person_id: 'Fotograf:in', photographer_name: 'Fotograf:in',
+    photographer_person_id: 'Fotograf*in', photographer_name: 'Fotograf*in',
   },
   photo_faces: {
     person_id: 'Person', identity: 'Art', box: 'Rahmen', confirmed: 'Bestätigt', confidence: 'Sicherheit', source: 'Herkunft',
@@ -82,14 +82,14 @@ const LABELS: Record<string, Record<string, string>> = {
 const COMMON: Record<string, string> = {
   name: 'Name', title: 'Titel', label: 'Bezeichnung', description: 'Beschreibung', color: 'Farbe', badge_color: 'Farbe des Abzeichens',
   light: 'Helles Design', dark: 'Dunkles Design', permissions: 'Rechte', short_name: 'Kurzname', settings: 'Einstellungen',
-  subject: 'Betreff', body_html: 'Text', body_plain: 'Text', status: 'Status', sender: 'Absender', attended: 'Dabei', note: 'Notiz',
+  subject: 'Betreff', body_html: 'Text', body_plain: 'Text', status: 'Status', sender: 'Absendeadresse', attended: 'Dabei', note: 'Notiz',
   stage: 'Stufe', awarded_on: 'Verliehen am', event_id: 'Termin', person_id: 'Person', group_id: 'Gruppe', calendar_id: 'Kalender',
   account_id: 'Login', email: 'E-Mail', reason: 'Grund', visibility: 'Sichtbar für', registration_enabled: 'Anmeldungen möglich',
   in_chronik: 'In der Chronik', parent_id: 'Übergeordnete Gruppe', kind: 'Art', type: 'Art', options: 'Auswahlmöglichkeiten',
   required: 'Pflichtfeld', active: 'Angezeigt', section: 'Bereich', data: 'Daten', motto: 'Motto', year: 'Jahr', body: 'Text',
   role: 'Rolle', published: 'Veröffentlicht', location: 'Ort', media: 'Fotos',
   // details of actions of sms-api
-  recipients: 'Empfänger', dry_run: 'Testmodus', removed: 'Entfernt', bytes: 'Größe (Bytes)', created: 'Erzeugt',
+  recipients: 'Empfänger*innen', dry_run: 'Testmodus', removed: 'Entfernt', bytes: 'Größe (Bytes)', created: 'Erzeugt',
   failed: 'Fehlgeschlagen', sessions: 'Sitzungen', devices: 'Geräte', emailed: 'Per Mail verschickt', error: 'Fehler', person: 'Mitglied',
 }
 

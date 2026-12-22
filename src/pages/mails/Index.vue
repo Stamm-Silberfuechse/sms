@@ -130,7 +130,7 @@
   const headers = computed(() => [
     { title: 'Betreff', key: 'subject', minWidth: '280px' },
     { title: 'Gruppen', key: 'groups', sortable: false },
-    { title: 'Absender', key: 'senderName' },
+    { title: 'Von', key: 'senderName' },
     { title: tab.value === 'sent' ? 'Versendet' : 'Zuletzt bearbeitet', key: 'when' },
     { title: 'Status', key: 'status' },
   ])

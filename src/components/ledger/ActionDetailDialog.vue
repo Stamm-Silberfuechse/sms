@@ -49,7 +49,7 @@
                 v-model.number="draft.participants"
                 data-test="participants"
                 :hint="registered ? `${registered} Anmeldungen zum Termin` : ''"
-                label="Teilnehmerzahl"
+                label="Anzahl Teilnehmende"
                 min="0"
                 persistent-hint
                 type="number"
@@ -85,8 +85,8 @@
             <div><span class="text-medium-emphasis">Kilometergeld (noch nicht gebucht)</span><strong>{{ formatCents(s.mileage) }}</strong></div>
             <div><span class="text-medium-emphasis">Kosten insgesamt</span><strong>{{ formatCents(s.cost) }}</strong></div>
             <div><span class="text-medium-emphasis">Noch nicht gedeckt</span><strong>{{ formatCents(s.uncovered) }}</strong></div>
-            <div><span class="text-medium-emphasis">Kosten je Teilnehmer</span><strong data-test="per-head">{{ s.perParticipant === null ? '–' : formatCents(s.perParticipant) }}</strong></div>
-            <div><span class="text-medium-emphasis">Empfohlener Teilnehmerbeitrag</span><strong class="text-primary" data-test="recommended">{{ s.recommendedFee === null ? '–' : formatCents(s.recommendedFee) }}</strong></div>
+            <div><span class="text-medium-emphasis">Kosten je Person</span><strong data-test="per-head">{{ s.perParticipant === null ? '–' : formatCents(s.perParticipant) }}</strong></div>
+            <div><span class="text-medium-emphasis">Empfohlener Teilnahmebeitrag</span><strong class="text-primary" data-test="recommended">{{ s.recommendedFee === null ? '–' : formatCents(s.recommendedFee) }}</strong></div>
           </div>
 
           <p class="text-body-small text-medium-emphasis mt-2">

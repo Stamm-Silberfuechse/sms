@@ -50,7 +50,7 @@
       label="Wer hat die Fotos gemacht?"
     />
 
-    <v-text-field v-else v-model="photographerName" label="Name der Fotografin / des Fotografen" />
+    <v-text-field v-else v-model="photographerName" label="Fotograf*in (Name)" />
 
     <v-switch
       v-model="outsider"

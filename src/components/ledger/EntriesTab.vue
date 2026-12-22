@@ -271,7 +271,7 @@
       <v-text-field
         v-model="rejectNote"
         data-test="reject-note"
-        hint="Die Kassenwartin oder der Kassenwart sieht den Grund am Entwurf."
+        hint="Die Kasse sieht den Grund am Entwurf."
         label="Grund"
         persistent-hint
       />

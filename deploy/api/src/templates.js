@@ -13,7 +13,7 @@ export const PLACEHOLDERS = [
   { key: 'farbe', label: 'Hauptfarbe der Organisation, z. B. #8d1d23' },
   { key: 'logo', label: 'Adresse des Logos (leer, wenn keins gesetzt ist)' },
   { key: 'app', label: 'Adresse der App' },
-  { key: 'absender', label: 'Name des Absenders' },
+  { key: 'absender', label: 'Name der Absendeadresse' },
   { key: 'datum', label: 'Heutiges Datum' },
   { key: 'jahr', label: 'Aktuelles Jahr' },
 ]

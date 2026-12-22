@@ -38,7 +38,7 @@ export default async function claims (app, { db, vault }) {
       throw new HttpError(400, 'Bitte Titel, Betrag und Datum der Auslage angeben.')
     }
     if (!holder || holder.length > 120) {
-      throw new HttpError(400, 'Bitte den Kontoinhaber angeben.')
+      throw new HttpError(400, 'Bitte die Kontoinhaber*in angeben.')
     }
     if (!ibanValid(iban)) {
       throw new HttpError(400, 'Die IBAN ist ungültig.')

@@ -5,7 +5,7 @@
     <PeopleTabs v-if="inPeople" />
 
     <p v-if="canEdit" class="text-medium-emphasis mb-4">
-      Die Gruppen und ihre Leitungen kommen aus der Gruppenverwaltung. Weitere Ämter (Stammesführung, Kassenwart ...) trägst du hier mit „+ Amt“ ein.
+      Die Gruppen und ihre Leitungen kommen aus der Gruppenverwaltung. Weitere Ämter (Stammesführung, Kasse ...) trägst du hier mit „+ Amt“ ein.
     </p>
 
     <v-progress-linear v-if="loading" indeterminate />

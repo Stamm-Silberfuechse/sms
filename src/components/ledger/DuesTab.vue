@@ -147,7 +147,7 @@
 
 <script lang="ts" setup>
   import type { LedgerAccount, LedgerCategory } from '@/types/db'
-  // Beiträge und Teilnehmergebühren: who still owes what (from the fees and the registrations), payments tied to bookings, direct debits booked.
+  // Beiträge und Teilnahmegebühren: who still owes what (from the fees and the registrations), payments tied to bookings, direct debits booked.
   import { computed, onMounted, reactive, ref, watch } from 'vue'
   import FormDialog from '@/components/FormDialog.vue'
   import FilterChips from '@/components/ui/FilterChips.vue'

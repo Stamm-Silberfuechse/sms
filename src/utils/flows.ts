@@ -51,7 +51,7 @@ export const publicFlows = {
 // set up and used at Authentik only; here it can be listed and removed.
 // Authentik's own prompts come with English labels; our own flows already have German ones
 const ENGLISH_LABELS: Record<string, string> = {
-  'Username': 'Benutzername',
+  'Username': 'Anmeldename',
   'Name': 'Name',
   'Email': 'E-Mail-Adresse',
   'Password': 'Neues Passwort',

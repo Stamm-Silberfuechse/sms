@@ -18,7 +18,7 @@ export const AREAS: Area[] = [
   { key: 'bank', label: 'Bankverbindung', hint: 'Kontodaten', read: 'bank.read', write: 'bank.write' },
   { key: 'groups', label: 'Gruppen', hint: 'alle Mitgliedschaften (die Gruppen selbst sehen alle)', read: 'groups.read', write: 'groups.write' },
   { key: 'events', label: 'Termine', hint: 'den Kalender sehen alle', read: null, write: 'events.write' },
-  { key: 'registrations', label: 'Anmeldungen', hint: 'Teilnehmerlisten, bezahlt, Teilnahme', read: 'registrations.read', write: 'registrations.write' },
+  { key: 'registrations', label: 'Anmeldungen', hint: 'Teilnahmelisten, bezahlt, Teilnahme', read: 'registrations.read', write: 'registrations.write' },
   { key: 'attendance', label: 'Anwesenheit', hint: 'wer bei Gruppenstunden dabei war, auch wie oft (Leitungen sehen ihre Gruppen immer)', read: null, write: 'attendance.read' },
   { key: 'faces', label: 'Personen auf Fotos', hint: 'wer auf welchem Foto ist (entscheidet über die Veröffentlichung)', read: 'faces.read', write: 'faces.write' },
   { key: 'awards', label: 'Auszeichnungen', hint: 'verliehene Auszeichnungen (Halstücher, Nadeln)', read: 'awards.read', write: 'awards.write' },

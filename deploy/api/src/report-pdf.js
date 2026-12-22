@@ -162,7 +162,7 @@ export async function reportPdf (report) {
           a.budget_cents === null || a.budget_cents === undefined ? '–' : { t: euro(n(a.budget_cents)), color: cost > n(a.budget_cents) ? COLOR.expense : COLOR.text }]
       }),
     )
-    note('Kosten je Teilnehmer: Ausgaben plus Kilometergeld (km × Satz, falls erfasst), geteilt durch die Teilnehmerzahl.')
+    note('Kosten je Person: Ausgaben plus Kilometergeld (km × Satz, falls erfasst), geteilt durch die Zahl der Teilnehmenden.')
   }
 
   // ---- e) categories (horizontal bars)
@@ -285,7 +285,7 @@ export async function reportPdf (report) {
   y -= 14
   text('Bemerkungen der Kassenprüfung:', M, 10)
   y -= 100
-  for (const who of ['Kassenwart/in', 'Kassenprüfer/in', 'Kassenprüfer/in']) {
+  for (const who of ['Kassenwart*in', 'Kassenprüfer*in', 'Kassenprüfer*in']) {
     y -= 40
     page.drawLine({ start: { x: M, y }, end: { x: M + 200, y }, thickness: 0.6, color: COLOR.text })
     page.drawLine({ start: { x: M + 260, y }, end: { x: M + 400, y }, thickness: 0.6, color: COLOR.text })

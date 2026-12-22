@@ -57,7 +57,7 @@ export function reportSheets (r: Report): Array<{ sheet: string, header: string[
     { sheet: 'Konten', header: ['Konto', 'Art', 'Jahresbeginn', 'Eröffnung im Jahr', 'Einnahmen', 'Ausgaben', 'Umbuchungen', 'Jahresende'], rows: r.accounts.map(a => [a.name, a.kind === 'bar' ? 'Barkasse' : 'Bankkonto', euros(a.start_cents), euros(a.opened_cents), euros(a.income_cents), euros(a.expense_cents), euros(a.transfer_cents), euros(a.end_cents)]) },
     { sheet: 'Verlauf', header: ['Monat', 'Kontostand am Monatsende'], rows: r.months.map(m => [MONTHS[m.month - 1]!, euros(m.balance_cents)]) },
     {
-      sheet: 'Aktionen', header: ['Aktion / Fahrt', 'Einnahmen', 'Ausgaben', 'Saldo', 'Teilnehmer', 'Kosten je Teilnehmer', 'Budget'],
+      sheet: 'Aktionen', header: ['Aktion / Fahrt', 'Einnahmen', 'Ausgaben', 'Saldo', 'Teilnehmende', 'Kosten je Person', 'Budget'],
       rows: r.actions.map(a => {
         const cost = Number(a.expense_cents) + Number(a.km ?? 0) * Number(a.km_rate_cents)
         return [a.name, euros(a.income_cents), euros(a.expense_cents), euros(Number(a.income_cents) - Number(a.expense_cents)), a.participants, a.participants ? euros(Math.round(cost / a.participants)) : null, a.budget_cents === null ? null : euros(a.budget_cents)]

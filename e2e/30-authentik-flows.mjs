@@ -55,7 +55,7 @@ console.log('1. The page has the entries itself, the dialog asks for the passwor
   await d.getByRole('button', { name: 'Bestätigen' }).click()
   await d.getByLabel('Name').waitFor({ timeout: 15_000 })
   check(await d.getByLabel('E-Mail-Adresse').inputValue() === account.email, 'after confirming, the form shows the current e-mail address')
-  check(await d.getByLabel('Benutzername').count() === 0, 'the internal user name is not asked for')
+  check(await d.getByLabel('Anmeldename').count() === 0, 'the internal user name is not asked for')
   await d.getByLabel('Name').fill('Olga Neuname')
   await shot(page, 'flows-profile')
   await d.getByRole('button', { name: 'Speichern' }).click()

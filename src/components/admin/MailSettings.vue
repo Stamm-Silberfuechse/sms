@@ -12,10 +12,10 @@
     </v-alert>
 
     <div class="form-grid">
-      <div class="form-section-title full">Absender</div>
+      <div class="form-section-title full">Absendeadressen</div>
 
       <div class="full text-medium-emphasis text-body-small mt-n2">
-        Unter diesen Namen und Adressen gehen Rundmails raus; der erste Absender schickt auch Einladungen und Anmeldebestätigungen.
+        Unter diesen Namen und Adressen gehen Rundmails raus; die erste verschickt auch Einladungen und Anmeldebestätigungen.
         Der Mailserver muss das Senden mit diesen Adressen erlauben.
       </div>
 
@@ -24,7 +24,7 @@
         <v-text-field v-model="s.address" label="Adresse" :rules="[required, email]" type="email" />
 
         <v-btn
-          aria-label="Absender entfernen"
+          aria-label="Absendeadresse entfernen"
           :disabled="senders.length === 1"
           icon="mdi-close"
           variant="text"
@@ -33,7 +33,7 @@
       </div>
 
       <div class="full">
-        <v-btn prepend-icon="mdi-plus" size="small" variant="text" @click="senders.push({ key: '', name: '', address: '' })">Absender</v-btn>
+        <v-btn prepend-icon="mdi-plus" size="small" variant="text" @click="senders.push({ key: '', name: '', address: '' })">Absendeadresse</v-btn>
       </div>
 
       <div class="form-section-title full">Mailserver (SMTP)</div>
@@ -45,7 +45,7 @@
         <v-text-field v-model.number="server.port" label="Port" max-width="110" type="number" />
       </div>
 
-      <v-text-field v-model="server.username" autocomplete="off" label="Benutzername" />
+      <v-text-field v-model="server.username" autocomplete="off" label="Anmeldename" />
 
       <v-text-field
         v-model="password"
@@ -81,7 +81,7 @@
         v-model="server.dry_run"
         class="full"
         color="warning"
-        hint="Empfänger werden ermittelt und Mails als versendet markiert, aber nichts verlässt den Server."
+        hint="Die Adressen werden ermittelt und Mails als versendet markiert, aber nichts verlässt den Server."
         label="Testmodus (nichts wirklich versenden)"
         persistent-hint
       />

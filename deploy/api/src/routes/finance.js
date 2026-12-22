@@ -79,7 +79,7 @@ export function bankProblem (bank) {
     return 'kein Mandatsdatum'
   }
   if (!bank.account_holder) {
-    return 'kein Kontoinhaber'
+    return 'Kontoinhaber*in fehlt'
   }
   return ''
 }

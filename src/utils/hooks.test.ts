@@ -10,7 +10,7 @@ describe('hooks catalog', () => {
 
   it('lists the recipients', () => {
     expect(recipientLabels({ to_creator: true, to_actor: false, to_roles: ['fr', 'x'] }, { fr: 'Führungsrunde' }))
-      .toEqual(['Ersteller', 'Führungsrunde', 'x'])
+      .toEqual(['Ersteller*in', 'Führungsrunde', 'x'])
   })
 
   it('needs a recipient', () => {

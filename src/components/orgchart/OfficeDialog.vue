@@ -9,7 +9,7 @@
     <v-text-field
       v-model="draft.title"
       :autofocus="autofocus"
-      hint="z. B. Stammesführung, Kassenwart, Kurat"
+      hint="z. B. Stammesführung, Kasse, Kurat*in"
       label="Amt"
       persistent-hint
       :rules="[(v: string) => !!v?.trim() || 'Bitte ausfüllen']"

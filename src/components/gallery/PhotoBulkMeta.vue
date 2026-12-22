@@ -6,7 +6,7 @@
     variant="tonal"
     @click="photographerOpen = true"
   >
-    Fotograf:in
+    Fotograf*in
   </v-btn>
 
   <v-btn
@@ -24,7 +24,7 @@
     max-width="480"
     :on-submit="savePhotographer"
     :subtitle="`${photos.length} ausgewählte Fotos`"
-    title="Fotograf:in"
+    title="Fotograf*in"
     @open="loadPeople"
   >
     <v-autocomplete

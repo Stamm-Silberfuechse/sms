@@ -103,7 +103,7 @@
   }
 
   async function reject (r: Registration) {
-    if (!(await confirm({ title: `${r.name || r.email} ablehnen?`, text: 'Die Registrierung wird als abgelehnt markiert; die Person sieht in der App nichts. Löschen kann ein Administrator in Authentik.', action: 'Ablehnen' }))) {
+    if (!(await confirm({ title: `${r.name || r.email} ablehnen?`, text: 'Die Registrierung wird als abgelehnt markiert; die Person sieht in der App nichts. Löschen kann die Administration in Authentik.', action: 'Ablehnen' }))) {
       return
     }
     busy.value = r.account_id
