@@ -75,7 +75,7 @@ console.log('2. Stammesführung approves and sends')
   check(await page.locator('iframe.mail-frame').count() === 1 && await page.locator('iframe').count() === 1, 'the sent mail is shown once, as it looked')
   check(await page.getByRole('button', { name: 'Vorschau' }).count() === 0, 'a sent mail has no button "Vorschau"')
   const facts = await page.locator('table.facts, .facts').first().innerText()
-  check(['Absender', 'Gruppen', 'Eltern', 'Versendet'].every(t => facts.includes(t)) && await page.locator('form input').count() === 0,
+  check(['Absendeadresse', 'Gruppen', 'Eltern', 'Versendet'].every(t => facts.includes(t)) && await page.locator('form input').count() === 0,
     'a sent mail shows its facts as text, not as disabled fields', facts.replace(/\s+/g, ' ').slice(0, 120))
   const html = await page.locator('iframe').getAttribute('srcdoc')
   check(/<a [^>]*href="https:\/\/example.org\/hike"/.test(html) && html.includes('<strong>Samstag</strong>') && html.includes('Stamm Silberfüchse'),

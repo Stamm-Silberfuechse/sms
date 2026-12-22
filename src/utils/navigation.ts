@@ -58,7 +58,7 @@ export function adminPages (session: Can) {
     },
     {
       title: 'Organisation',
-      description: 'Name, Farben, Absender, Rollen, Gruppenarten, Felder und Kalender',
+      description: 'Name, Farben, Absendeadressen, Rollen, Gruppenarten, Felder und Kalender',
       icon: 'mdi-domain',
       to: { name: 'admin-organization' },
       show: session.can('org.admin'),

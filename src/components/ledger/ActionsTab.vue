@@ -85,7 +85,7 @@
           v-model="draft.event_id"
           class="full"
           clearable
-          hint="optional: die Fahrt im Kalender (für die Teilnehmerzahl)"
+          hint="optional: die Fahrt im Kalender (für die Zahl der Teilnehmenden)"
           item-title="title"
           item-value="id"
           :items="events"

@@ -79,7 +79,7 @@ export default async function admin (app, { db, mailers, authentik, accessGroup 
       throw new HttpError(404, 'Diesen Login gibt es nicht (mehr).')
     }
     if (user.is_superuser || user.type?.includes('service_account') || user.username === 'akadmin') {
-      throw new HttpError(403, 'Administratoren und technische Konten verwaltest du direkt in Authentik.')
+      throw new HttpError(403, 'Konten der Administration und technische Konten verwaltest du direkt in Authentik.')
     }
     if (user.uuid === req.claims.sub) {
       throw new HttpError(403, 'Das eigene Konto änderst du unter „Mein Konto“.')

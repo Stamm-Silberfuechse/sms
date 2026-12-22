@@ -27,7 +27,7 @@ await shot(page, 'hooks')
 console.log('2. A hook needs a recipient')
 await page.getByRole('button', { name: 'Hook hinzufügen' }).first().click()
 await dialog(page).getByRole('button', { name: 'Speichern' }).click()
-await dialog(page).getByText('Wähle mindestens einen Empfänger.').waitFor({ timeout: 5000 })
+await dialog(page).getByText('Wähle aus, wer sie bekommt.').waitFor({ timeout: 5000 })
 check(true, 'saving without a recipient is refused')
 await dialog(page).getByRole('button', { name: 'Abbrechen' }).click()
 

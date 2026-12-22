@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Genderneutrale Texte: z. B. „Absendeadresse“ statt „Absender“, „Kosten je Person“, „Fotograf*in“, „Kontoinhaber*in“, „Anmeldename“; Meldungen von Server und Datenbank ebenso. (#40)
+
 - Die Einführung blendet auf dem Desktop die Navigation nicht mehr aus, weder während der Tour noch danach. (#39)
 
 - Rollentausch („Ansehen als …“) ist wieder schnell: Die Mitgliederliste lud als „Mitglied“ oder „Kassenwart“ bis zu 11 Sekunden und brach unter Last ab, jetzt unter einer halben. (#38)
@@ -10,7 +12,7 @@
 
 - Verschlüsselte Daten sind jetzt an ihren Datensatz gebunden (#12): Gesundheits- und Bankdaten an die Person, Ernährung, Allergien und Antworten an die Anmeldung; je Organisation und Zweck ein eigener Schlüssel. Ein Wert, der in einen anderen Datensatz kopiert wird, lässt sich nicht mehr öffnen, und in die verschlüsselten Felder schreibt nur noch der Server. Nach dem Update einmal `sms-admin.py seal` ausführen (stellt die vorhandenen Werte um).
 
-- Live-Aktualisierung nur noch für angemeldete Nutzer: Wer nicht angemeldet ist, bekommt keine Verbindung mehr und sieht damit auch nicht, wann etwas angelegt oder gelöscht wird. (#16)
+- Live-Aktualisierung nur noch, wenn man angemeldet ist: Wer nicht angemeldet ist, bekommt keine Verbindung mehr und sieht damit auch nicht, wann etwas angelegt oder gelöscht wird. (#16)
 
 - Lastschriften (Finanzen → Lastschriften): Zurücknehmen geht nur noch in den ersten 7 Tagen. Danach wird eine Lastschrift mit Grund als storniert vermerkt und bleibt erhalten (Aufbewahrungspflicht); eine im Kassenbuch verbuchte Lastschrift lässt sich nicht mehr zurücknehmen. Neue Spalte „Stand“ (verbucht, storniert). Das Lesen der Antworten von Anmeldungen wird jetzt wie Ernährung und Allergien protokolliert; Exporte mit Gesundheits- oder Bankdaten meldet nur, wer diese Daten lesen darf. (#14)
 

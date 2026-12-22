@@ -102,7 +102,7 @@ export default async function mailSettings (app, { db, mailers, secrets, fallbac
     const [o] = await db.asService(tx => tx`select name, settings from public.organizations where id = ${org}`)
     const sender = (o?.settings?.mail_senders ?? [])[0]
     if (!me?.email || !sender) {
-      return { ok: true, sent: false, error: sender ? 'Dein Login hat keine E-Mail-Adresse.' : 'Kein Absender eingetragen.' }
+      return { ok: true, sent: false, error: sender ? 'Dein Login hat keine E-Mail-Adresse.' : 'Keine Absendeadresse eingetragen.' }
     }
     const text = `Hallo ${me.name || ''},\n\ndiese Testmail kommt über ${row.host}:${row.port}. Der Versand funktioniert.\n\nGut Pfad!`
     try {

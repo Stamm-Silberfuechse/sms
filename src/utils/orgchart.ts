@@ -10,7 +10,7 @@ export interface ChartPerson {
   photo_path: string | null
 }
 
-/** an office kept by hand: "Stammesführung", "Kassenwart" ... */
+/** an office kept by hand: "Stammesführung", "Kasse" ... */
 export interface OfficeRow extends ChartPerson { id: string, title: string, group_id: string | null }
 export interface LeaderRow extends ChartPerson { group_id: string }
 export interface ChartData { positions: OfficeRow[], leaders: LeaderRow[] }

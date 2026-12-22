@@ -97,7 +97,7 @@ export function normalizeTarget (input, { allowPrivate = false } = {}) {
       const url = text(c.url)
       publicUrl(url, 'des Servers', allowPrivate, ', z. B. https://cloud.example.org/remote.php/dav/files/NUTZER/')
       if (!text(c.user)) {
-        throw new HttpError(400, 'Bitte den Benutzernamen angeben.')
+        throw new HttpError(400, 'Bitte den Anmeldenamen angeben.')
       }
       return { kind, config: { url, user: text(c.user, 200), path, vendor: c.vendor === 'other' ? 'other' : 'nextcloud' }, secrets: { password: text(s.password, 400) } }
     }

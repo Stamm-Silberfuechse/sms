@@ -28,6 +28,6 @@ export async function requirePlatformAdmin (db, claims) {
     return admin === true
   })
   if (!ok) {
-    throw new HttpError(403, 'Das dürfen nur Plattform-Administratoren.')
+    throw new HttpError(403, 'Das darf nur die Plattform-Administration.')
   }
 }

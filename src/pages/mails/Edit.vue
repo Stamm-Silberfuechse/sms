@@ -27,7 +27,7 @@
           <v-table v-if="!editable && mail" class="facts">
             <tbody>
               <tr>
-                <th>Absender</th>
+                <th>Absendeadresse</th>
                 <td>{{ senderLabel }}</td>
               </tr>
 
@@ -38,7 +38,7 @@
 
               <tr>
                 <th>An</th>
-                <td>{{ senderAddress || '–' }} <span class="text-medium-emphasis">(alle Empfänger in Bcc)</span></td>
+                <td>{{ senderAddress || '–' }} <span class="text-medium-emphasis">(alle Adressen in Bcc)</span></td>
               </tr>
 
               <tr>
@@ -63,7 +63,7 @@
               </tr>
 
               <tr v-if="mail.extra_recipients.length > 0">
-                <th>Weitere Empfänger</th>
+                <th>Weitere Adressen</th>
                 <td>{{ mail.extra_recipients.join(', ') }}</td>
               </tr>
 
@@ -109,7 +109,7 @@
                     item-title="name"
                     item-value="key"
                     :items="senders"
-                    label="Absender"
+                    label="Absendeadresse"
                     :rules="[(v: string) => !!v || 'Bitte wählen']"
                   >
                     <template #item="{ props, item }">
@@ -148,7 +148,7 @@
                     :closable-chips="editable"
                     density="compact"
                     hide-no-data
-                    label="Weitere Empfänger (E-Mail-Adressen)"
+                    label="Weitere Adressen (E-Mail)"
                     multiple
                     :rules="[validEmails]"
                     variant="outlined"
@@ -275,7 +275,7 @@
       </v-col>
 
       <v-col cols="12" lg="4">
-        <v-card title="Empfänger" variant="flat">
+        <v-card title="Empfänger*innen" variant="flat">
           <v-card-text v-if="!preview" class="text-medium-emphasis">
             Speichere die Mail, um zu sehen, wer sie bekommt.
           </v-card-text>
@@ -541,7 +541,7 @@
       return
     }
     const n = preview.value?.count ?? 0
-    if (!(await confirm({ title: `An ${n} ${n === 1 ? 'Adresse' : 'Adressen'} versenden?`, text: 'Alle Empfänger stehen in Bcc. Versendet ist versendet.', action: 'Versenden' }))) {
+    if (!(await confirm({ title: `An ${n} ${n === 1 ? 'Adresse' : 'Adressen'} versenden?`, text: 'Alle Adressen stehen in Bcc. Versendet ist versendet.', action: 'Versenden' }))) {
       return
     }
     busy.value = 'send'

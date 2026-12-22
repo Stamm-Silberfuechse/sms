@@ -48,7 +48,7 @@
       <v-text-field
         v-model="draft.holder"
         data-test="claim-holder"
-        label="Kontoinhaber"
+        label="Kontoinhaber*in"
         :rules="[(v: string) => !!v?.trim() || 'Bitte ausfüllen']"
       />
 

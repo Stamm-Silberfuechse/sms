@@ -39,7 +39,7 @@
       </div>
 
       <p class="text-body-small text-medium-emphasis mt-6">
-        Die Bankdaten der Mitglieder (Kontoinhaber, IBAN, BIC, Mandatsreferenz, Mandatsdatum) stehen auf deren Seite im Bereich „Bankverbindung“.
+        Die Bankdaten der Mitglieder (Kontoinhaber*in, IBAN, BIC, Mandatsreferenz, Mandatsdatum) stehen auf deren Seite im Bereich „Bankverbindung“.
       </p>
 
       <div v-if="session.can('fees.write')" class="mt-4">

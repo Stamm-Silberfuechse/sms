@@ -9,7 +9,7 @@
       type="info"
       variant="tonal"
     >
-      Wo die Dateien liegen, gilt für die ganze Installation. Das ändern nur Plattform-Administratoren (Superuser in Authentik).
+      Wo die Dateien liegen, gilt für die ganze Installation. Das ändert nur die Plattform-Administration (Superuser in Authentik).
     </v-alert>
 
     <v-alert
@@ -195,7 +195,7 @@
                 persistent-hint
               />
 
-              <v-text-field v-model="draft.config.user" autocomplete="off" label="Benutzername" />
+              <v-text-field v-model="draft.config.user" autocomplete="off" label="Anmeldename" />
 
               <v-text-field
                 v-model="draft.secrets.password"

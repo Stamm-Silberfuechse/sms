@@ -18,7 +18,7 @@
         <span v-if="photo.taken_at" class="text-body-small text-medium-emphasis">{{ SOURCES[photo.taken_at_source] }}</span>
       </dd>
 
-      <dt>Fotograf:in</dt>
+      <dt>Fotograf*in</dt>
       <dd>{{ photographer || '–' }}</dd>
 
       <template v-if="photo.caption">
@@ -91,10 +91,10 @@
           item-title="name"
           item-value="id"
           :items="people_"
-          label="Fotograf:in"
+          label="Fotograf*in"
         />
 
-        <v-text-field v-else v-model="draft.name" class="full" label="Name der Fotografin / des Fotografen" />
+        <v-text-field v-else v-model="draft.name" class="full" label="Fotograf*in (Name)" />
 
         <v-switch
           v-model="draft.outsider"

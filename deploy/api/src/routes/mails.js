@@ -121,11 +121,11 @@ export default async function mails (app, { db, mailers, storageUrl, serviceKey,
 
     try {
       if (recipients.length === 0) {
-        throw new HttpError(422, 'Diese Mail hat keine Empfänger.')
+        throw new HttpError(422, 'Diese Mail geht an niemanden.')
       }
       const sender = (org.settings?.mail_senders ?? []).find(s => s.key === m.sender)
       if (!sender) {
-        throw new HttpError(422, `Unbekannter Absender „${m.sender}“.`)
+        throw new HttpError(422, `Unbekannte Absendeadresse „${m.sender}“.`)
       }
       const html = await db.asService(tx => mailHtml(tx, m, org))
       mailer = await mailers.forOrg(m.organization_id)
@@ -139,7 +139,7 @@ export default async function mails (app, { db, mailers, storageUrl, serviceKey,
       })
       await db.asService(tx => tx`
         update public.mails set status = 'sent', sent_at = now(), sent_html = ${html},
-          error = ${mailer.dryRun ? `Testmodus: nicht wirklich versendet (${sent} Empfänger)` : null}
+          error = ${mailer.dryRun ? `Testmodus: nicht wirklich versendet (${sent} Adressen)` : null}
         where id = ${id}`, req.claims.sub)
       req.log.info({ mail: id, recipients: sent, dryRun: mailer.dryRun }, 'newsletter sent')
       await db.logEvent(m.organization_id, req.claims.sub, 'mail.send', 'mail_delivery', m.subject,

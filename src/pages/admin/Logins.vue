@@ -413,7 +413,7 @@
 
   function statusOf (l: Login) {
     if (l.superuser) {
-      return { label: 'Administrator', color: 'primary', icon: 'mdi-shield-crown-outline', hint: 'Administrator in Authentik (wird dort verwaltet)' }
+      return { label: 'Administration', color: 'primary', icon: 'mdi-shield-crown-outline', hint: 'Administration in Authentik (wird dort verwaltet)' }
     }
     if (!l.active) {
       return { label: 'Deaktiviert', color: 'error', icon: 'mdi-account-off-outline', hint: 'In Authentik deaktiviert: kann sich nicht anmelden' }

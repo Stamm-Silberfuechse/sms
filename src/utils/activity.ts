@@ -28,7 +28,7 @@ export const AREA_LABELS: Record<string, string> = {
   group_memberships: 'Gruppenmitgliedschaft', events: 'Termin', event_series: 'Terminserie', event_groups: 'Termin-Gruppe',
   event_attendance: 'Anwesenheit', event_registrations: 'Anmeldung', registration_submissions: 'Anmeldeformular',
   event_posts: 'Live-Feed-Beitrag', post_likes: 'Like', galleries: 'Galerie', gallery_photos: 'Foto',
-  photo_faces: 'Person auf Foto', mails: 'Mail', mail_recipient_groups: 'Mail-Empfänger', mail_optouts: 'Newsletter-Abmeldung',
+  photo_faces: 'Person auf Foto', mails: 'Mail', mail_recipient_groups: 'Mail-Verteiler', mail_optouts: 'Newsletter-Abmeldung',
   org_positions: 'Amt im Organigramm', fundsachen: 'Fundsache', fundsache_events: 'Fundsachen-Verlauf', login_invitations: 'Einladung', login_blocks: 'Sperre',
   // named actions of sms-api and the app
   logins: 'Zugang', role_members: 'Rolle', storage: 'Dateien', account: 'Konto', mail_delivery: 'Versand',
