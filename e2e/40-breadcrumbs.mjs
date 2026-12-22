@@ -10,6 +10,14 @@ await page.locator('[data-test=breadcrumbs]').waitFor({ timeout: 15_000 })
 check(await page.locator('[data-test=breadcrumbs] a [aria-label=Start]').count() === 1, 'calendar: crumbs start with the house icon')
 check((await page.locator('[data-test=breadcrumbs]').innerText()).replace(/\s+/g, ' ').trim() === 'Kalender', 'the house has no text and the separator is an icon')
 check(await page.locator('[data-test=breadcrumbs] .mdi-chevron-right').count() >= 1, 'the separator is a chevron')
+const gaps = await page.evaluate(() => {
+  const crumbs = document.querySelector('[data-test=breadcrumbs]').getBoundingClientRect()
+  const title = document.querySelector('.page-title')
+  const h1 = title.querySelector('h1').getBoundingClientRect()
+  const next = title.parentElement.nextElementSibling?.getBoundingClientRect()
+  return { title: Math.round(h1.top - crumbs.bottom), content: Math.round((next?.top ?? 0) - title.getBoundingClientRect().bottom) }
+})
+check(gaps.title <= 16 && gaps.content <= 24, 'breadcrumbs, title and content sit close together (#41)', JSON.stringify(gaps))
 
 await page.goto(APP + '/mitglieder/haushalte')
 await page.locator('[data-test=breadcrumbs]').waitFor({ timeout: 15_000 })

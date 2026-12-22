@@ -25,7 +25,7 @@
       </template>
     </v-breadcrumbs>
 
-    <div class="page-title mb-3 mt-sm-2 mb-sm-6">
+    <div class="page-title mb-3 mb-sm-4">
       <div class="page-title__main">
         <v-btn
           v-if="back"
@@ -81,7 +81,12 @@
 <style scoped>
 .page-crumbs {
   min-height: 0;
-  padding-top: 8px;
+  padding-top: 4px;
+}
+
+/* desktop: breadcrumbs, title and content close together (#41) */
+.page-crumbs + .page-title {
+  margin-top: -4px;
 }
 
 .page-title {
@@ -125,6 +130,13 @@
 
 .page-title__main h1 {
   overflow-wrap: anywhere;
+}
+
+/* wider screens: no browser margin, the gaps around the title come from .page-title (#41) */
+@media (min-width: 600px) {
+  .page-title__main h1 {
+    margin-block: 0;
+  }
 }
 
 .page-title__actions {
