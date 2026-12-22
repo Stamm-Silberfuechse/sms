@@ -6,7 +6,7 @@
 #     deploy/update.sh REF          a tag or commit instead (e.g. a tested commit of the development checkout)
 #     SKIP_GIT=1 deploy/update.sh   the code is already where it should be (deploy/deploy.sh and the Deploy workflow do that)
 #
-# Needs in .env: SITE_DIR (where Caddy serves the app from) and API_PORT. The backup of the database (the sensitive data
+# Needs in .env: SITE_DIR (where Caddy serves the app from). The backup of the database (the sensitive data
 # in it is encrypted, but treat the file as confidential) goes to ${BACKUP_DIR:-~/backups}/<project>/; the last ten are kept.
 # Rolling back: check out the old commit, restore the dump (gunzip -c FILE | docker compose exec -T db psql -U supabase_admin),
 # run this script again.
@@ -15,7 +15,6 @@ cd "$(dirname "$0")"
 
 key () { sed -n "s/^$1='\{0,1\}\([^']*\)'\{0,1\}\$/\1/p" .env | head -n 1; }
 SITE_DIR=$(key SITE_DIR)
-API_PORT=$(key API_PORT)
 PROJECT=$(key COMPOSE_PROJECT_NAME)
 [ -n "$SITE_DIR" ] || { echo "SITE_DIR is missing in .env" >&2; exit 1; }
 PROJECT=${PROJECT:-sms-dev}
@@ -62,11 +61,12 @@ echo "== app"
 sh ./build-frontend.sh "$SITE_DIR" | tail -n 1
 
 echo "== check"
-# the server needs a moment after the restart: ask for up to 30 seconds
+# the server needs a moment after the restart: ask for up to 60 seconds. Asked inside the api container, because the Deploy
+# workflow's runner is a container of its own (127.0.0.1 there is not the host) and only reaches the services through Docker.
 i=0
-until curl -fsS "http://127.0.0.1:${API_PORT:-8133}/api/health" 2>/dev/null; do
+until docker compose exec -T api wget -qO- http://127.0.0.1:3000/api/health 2>/dev/null; do
   i=$((i + 1))
-  [ "$i" -lt 30 ] || { echo "the server does not answer" >&2; exit 1; }
+  [ "$i" -lt 60 ] || { echo "the server does not answer" >&2; exit 1; }
   sleep 1
 done
 echo
