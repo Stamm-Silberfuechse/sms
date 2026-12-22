@@ -76,7 +76,7 @@ await leader.locator('[data-test=outbox-banner]').waitFor({ state: 'detached', t
 const attendance = await rest(admin, `event_attendance?event_id=eq.${event.id}&person_id=eq.${kid.id}&select=attended`)
 check(attendance.length === 1 && attendance[0].attended, 'the attendance is on the server')
 const stored = await rest(leader, `event_incidents?event_id=eq.${event.id}&select=note,person_id,person_name`)
-check(stored.length === 1 && stored[0].note.startsWith('enc:v1:') && stored[0].person_id === kid.id, 'the incident is stored sealed, with the person')
+check(stored.length === 1 && stored[0].note.startsWith('enc:v2:') && stored[0].person_id === kid.id, 'the incident is stored sealed, with the person')
 const listed = await apiCall(leader, 'GET', `/api/offline/events/${event.id}/incidents`)
 check(listed.length === 1 && listed[0].text === NOTE, 'and reads back for the leader')
 check(await leader.getByText('wartet auf Verbindung').count() === 0, 'nothing waits any more')

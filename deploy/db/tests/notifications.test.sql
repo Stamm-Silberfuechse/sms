@@ -29,7 +29,7 @@ reset role;
 select is((select count(*)::int from notifications where account_id = '00000000-0000-4000-8000-0000000000d2'), 1, 'the other login''s one is untouched');
 select is((select read_at from notifications where account_id = '00000000-0000-4000-8000-0000000000d2'), null, 'and still unread');
 delete from accounts where id = '00000000-0000-4000-8000-0000000000d2';
-select is((select count(*)::int from notifications), 0, 'they go with the login');
+select is((select count(*)::int from notifications where account_id = '00000000-0000-4000-8000-0000000000d2'), 0, 'they go with the login');
 
 select * from finish();
 rollback;

@@ -2,6 +2,7 @@
 //   GET  /api/public/registrations/:slug   what the form needs: event, costs, deadline, places, fields
 //   POST /api/public/registrations/:slug   register one or more participants
 // Signed-in parents may also pick members they act for (person_id); the token is checked then.
+import { randomUUID } from 'node:crypto'
 import { HttpError } from '../errors.js'
 import { textToHtml } from '../mail.js'
 import { clientKey, createLimiter } from '../ratelimit.js'
@@ -153,12 +154,16 @@ export default async function registrations (app, { db, mailers, verify, vault, 
                   ${vault.seal(signature.toString('base64'), context(event.organization_id, 'signature', submission.id))},
                   ${data.contact.name}, ${CONSENT_VERSION})`
       }
-      const rows = await tx`insert into public.event_registrations ${tx(data.participants.map(p => ({
-        organization_id: event.organization_id, event_id: event.id, submission_id: submission.id, person_id: p.person_id,
-        first_name: p.first_name, last_name: p.last_name, birthday: p.birthday,
-        ...sealRegistration(vault, event.organization_id, consent ? p : { ...p, diet: '', allergies: '' }),
-        status: 'registered',
-      })))} returning first_name, last_name, status`
+      // the id is made here: the encrypted parts are bound to the registration's row (#12)
+      const rows = await tx`insert into public.event_registrations ${tx(data.participants.map(p => {
+        const id = randomUUID()
+        return {
+          id, organization_id: event.organization_id, event_id: event.id, submission_id: submission.id, person_id: p.person_id,
+          first_name: p.first_name, last_name: p.last_name, birthday: p.birthday,
+          ...sealRegistration(vault, event.organization_id, id, consent ? p : { ...p, diet: '', allergies: '' }),
+          status: 'registered',
+        }
+      }))} returning first_name, last_name, status`
       return { event, org, data, rows }
     })
 

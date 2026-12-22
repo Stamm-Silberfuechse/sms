@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HttpError, requirePermission } from '../errors.js'
-import { context, openObject } from '../vault.js'
+import { context, openObject, personRow } from '../vault.js'
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../sepa/sepa_build.py')
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -140,7 +140,7 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     await requirePermission(db, req.claims, org, 'fees.read')
     const rows = await db.asUser(req.claims, tx => tx`
       select person_id, data from public.person_details where organization_id = ${org} and section = 'bank'`)
-    return { problems: Object.fromEntries(rows.map(r => [r.person_id, bankProblem(openObject(vault, r.data, { org, section: 'bank' }).values)])) }
+    return { problems: Object.fromEntries(rows.map(r => [r.person_id, bankProblem(openObject(vault, r.data, { org, section: 'bank', row: personRow(r.person_id) }).values)])) }
   })
 
   // the registrations and bank details are read as the service: the treasurer need not see registrations, only what is debited
@@ -162,7 +162,7 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
         where r.event_id = ${eventId} and r.organization_id = ${org} and r.status = 'registered'
         order by r.last_name, r.first_name`
       for (const r of regs) {
-        r.bank = r.bank ? openObject(vault, r.bank, { org, section: 'bank' }).values : null
+        r.bank = r.bank ? openObject(vault, r.bank, { org, section: 'bank', row: personRow(r.person_id) }).values : null
       }
       return { event, ...eventDebitItems(regs, event.registration_fee) }
     })
@@ -269,7 +269,7 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
       throw new HttpError(422, 'Bitte zuerst die Gläubigerdaten unter Finanzen → Einstellungen eintragen.')
     }
     for (const p of people) {
-      p.bank = p.bank ? openObject(vault, p.bank, { org, section: 'bank' }).values : null
+      p.bank = p.bank ? openObject(vault, p.bank, { org, section: 'bank', row: personRow(p.id) }).values : null
     }
     const { items, skipped: left } = freeDebitItems(chosen, new Map(people.map(p => [p.id, p])))
     if (items.length === 0) {
@@ -338,7 +338,7 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
       throw new HttpError(422, 'Bitte zuerst die Gläubigerdaten unter Finanzen → Einstellungen eintragen.')
     }
     for (const e of entries) {
-      e.bank = e.bank ? openObject(vault, e.bank, { org, section: 'bank' }).values : null
+      e.bank = e.bank ? openObject(vault, e.bank, { org, section: 'bank', row: personRow(e.person_id) }).values : null
     }
     const payable = entries.filter(e => amountCents(e, fee.amount) > 0)
     if (payable.length === 0) {

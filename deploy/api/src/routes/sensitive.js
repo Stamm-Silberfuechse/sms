@@ -4,12 +4,13 @@
 //   POST /api/sensitive/persons                 {org, ids?, sections?, purpose?}   health/bank of persons
 //   PUT  /api/sensitive/persons/:id/:section    {data}                              save a section
 //   POST /api/sensitive/registrations           {event, purpose?}                  diet, allergies, answers
+//   POST /api/sensitive/registrations/:id/to-member                                take over as a member (health re-encrypted)
 //   POST /api/sensitive/exported                {org, purpose, rows, sections}      log an export with such columns
 //   GET  /api/privacy/persons/:id/export        everything about a person (Art. 15), as far as the user may see it
 //   GET  /api/privacy/me/export                 everything about the own login and the persons it acts for
 //   GET  /api/privacy/status?org=               encryption status for Verwaltung → Datenschutz (org.admin)
 import { HttpError, requirePermission } from '../errors.js'
-import { context, openObject, sealObject } from '../vault.js'
+import { context, openObject, personRow, registrationRow, sealObject } from '../vault.js'
 
 const SECTIONS = ['health', 'bank']
 const SECTION_NAMES = { health: 'Gesundheitsdaten', bank: 'Bankdaten' }
@@ -23,14 +24,15 @@ export function hasSensitive (r) {
   return Boolean(r.diet || r.allergies || (r.answers && typeof r.answers === 'object' && Object.keys(r.answers).length > 0))
 }
 
-/** diet, allergies and answers of registration rows, decrypted */
+/** diet, allergies and answers of registration rows (with their id: the values are bound to it), decrypted */
 export function openRegistration (vault, r) {
+  const row = registrationRow(r.id)
   const one = (field, section, key) => {
     if (!r[field]) {
       return ''
     }
     try {
-      return vault.open(r[field], context(r.organization_id, section, key))
+      return vault.open(r[field], context(r.organization_id, section, key, row))
     } catch {
       return null
     }
@@ -38,16 +40,17 @@ export function openRegistration (vault, r) {
   return {
     diet: one('diet', 'health', 'diet'),
     allergies: one('allergies', 'health', 'allergies'),
-    answers: openObject(vault, r.answers, { org: r.organization_id, section: 'answers' }).values,
+    answers: openObject(vault, r.answers, { org: r.organization_id, section: 'answers', row }).values,
   }
 }
 
-/** seals what a public registration stores */
-export function sealRegistration (vault, org, p) {
+/** seals what a public registration stores (id: the registration's id, made before the insert) */
+export function sealRegistration (vault, org, id, p) {
+  const row = registrationRow(id)
   return {
-    diet: p.diet ? vault.seal(p.diet, context(org, 'health', 'diet')) : '',
-    allergies: p.allergies ? vault.seal(p.allergies, context(org, 'health', 'allergies')) : '',
-    answers: sealObject(vault, p.answers ?? {}, { org, section: 'answers' }),
+    diet: p.diet ? vault.seal(p.diet, context(org, 'health', 'diet', row)) : '',
+    allergies: p.allergies ? vault.seal(p.allergies, context(org, 'health', 'allergies', row)) : '',
+    answers: sealObject(vault, p.answers ?? {}, { org, section: 'answers', row }),
   }
 }
 
@@ -66,8 +69,9 @@ export function openExport (vault, doc) {
   }
   return {
     ...doc,
-    details: Object.fromEntries(doc.details.map(d => [d.section, openObject(vault, d.data, { org, section: d.section }).values])),
-    registrations: doc.registrations.map(r => ({ ...r, ...openRegistration(vault, { ...r, organization_id: org }) })),
+    details: Object.fromEntries(doc.details.map(d => [d.section, openObject(vault, d.data, { org, section: d.section, row: personRow(doc.person.id) }).values])),
+    // the registration's id only opens its encrypted parts
+    registrations: doc.registrations.map(({ id, ...r }) => ({ ...r, ...openRegistration(vault, { ...r, id, organization_id: org }) })),
     // the submission's id is only the key to the signature, not information about the person
     signatures: (doc.signatures ?? []).map(({ submission_id: submission, ...g }) => ({ ...g, image: signature({ ...g, submission_id: submission }) })),
   }
@@ -129,7 +133,7 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
     const persons = {}
     let unreadable = 0
     for (const r of rows) {
-      const opened = openObject(vault, r.data, { org: b.org, section: r.section })
+      const opened = openObject(vault, r.data, { org: b.org, section: r.section, row: personRow(r.person_id) })
       unreadable += opened.unreadable.length
       persons[r.person_id] ??= {}
       persons[r.person_id][r.section] = opened.values
@@ -172,7 +176,7 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
       // only configured fields; values of fields no longer configured stay as they are
       const known = Object.fromEntries(Object.entries(values).filter(([k]) => fields.has(k)))
       const kept = Object.fromEntries(Object.entries(previous).filter(([k]) => !fields.has(k)))
-      const data = { ...kept, ...sealObject(vault, known, { org, section, previous }) }
+      const data = { ...kept, ...sealObject(vault, known, { org, section, row: personRow(id), previous }) }
       const saved = await tx`
         insert into public.person_details (organization_id, person_id, section, data)
         values (${org}, ${id}, ${section}::public.field_section, ${tx.json(data)})
@@ -181,7 +185,7 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
       if (saved.length === 0) {
         throw new HttpError(403, 'Dafür fehlt dir die Berechtigung.')
       }
-      return { ok: true, data: openObject(vault, data, { org, section }).values }
+      return { ok: true, data: openObject(vault, data, { org, section, row: personRow(id) }).values }
     })
   })
 
@@ -204,6 +208,39 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
         { purpose: purposeOf(b), registrations: read.length }, { event_id: b.event })
     }
     return { registrations }
+  })
+
+  // take a registration over as a member (public.registration_to_member decides and checks persons.write); a new member gets the
+  // registration's diet and allergies as health data, re-encrypted for the person (they are bound to the registration's row, #12)
+  app.post('/api/sensitive/registrations/:id/to-member', async req => {
+    if (!UUID.test(req.params.id ?? '')) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
+    }
+    const { person, fresh, r } = await db.asUser(req.claims, async tx => {
+      let row
+      try {
+        [row] = await tx`select public.registration_to_member(${req.params.id}::uuid) as person`
+      } catch (error) {
+        if (error.code === '42501' || error.code === 'P0002') {
+          throw new HttpError(error.code === '42501' ? 403 : 404, error.message)
+        }
+        throw error
+      }
+      const [p] = await tx`select created_at = now() as fresh from public.persons where id = ${row.person}`
+      const [reg] = await tx`select id, organization_id, diet, allergies from public.event_registrations where id = ${req.params.id}`
+      return { person: row.person, fresh: Boolean(p?.fresh), r: reg }
+    })
+    if (fresh && r && (r.diet || r.allergies) && vault.configured) {
+      const opened = openRegistration(vault, { ...r, answers: {} })
+      const values = { diet: opened.diet || '', allergies: opened.allergies || '' }
+      const data = sealObject(vault, values, { org: r.organization_id, section: 'health', row: personRow(person) })
+      if (Object.keys(data).length > 0) {
+        await db.asService(tx => tx`
+          insert into public.person_details (organization_id, person_id, section, data)
+          values (${r.organization_id}, ${person}, 'health', ${tx.json(data)}) on conflict (person_id, section) do nothing`, req.claims.sub)
+      }
+    }
+    return { person }
   })
 
   app.post('/api/sensitive/exported', async req => {

@@ -5,6 +5,7 @@ import { lookup as dnsLookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { HttpError } from './errors.js'
 import { GatewayError } from './gateway.js'
+import { STORAGE_PLACE } from './secrets.js'
 
 export const BUCKET = 'sms-storage'
 export const KINDS = { local: 'Dieser Server', s3: 'S3-Speicher', nextcloud: 'Nextcloud (WebDAV)', gdrive: 'Google Drive' }
@@ -176,12 +177,12 @@ export function viewOf (target) {
 }
 
 export function createStorageTarget ({ db, secrets, gateway, allowPrivate = false, lookup = dnsLookup, serveKey, serveSecret, log = { info () {}, warn () {} }, now = () => Date.now() }) {
-  const sealed = value => (Object.keys(value ?? {}).length > 0 ? secrets.encrypt(JSON.stringify(value)) : null)
+  const sealed = value => (Object.keys(value ?? {}).length > 0 ? secrets.encrypt(JSON.stringify(value), STORAGE_PLACE) : null)
   const opened = enc => {
     if (!enc) {
       return {}
     }
-    const plain = secrets.decrypt(enc)
+    const plain = secrets.decrypt(enc, STORAGE_PLACE)
     return plain ? JSON.parse(plain) : null
   }
 

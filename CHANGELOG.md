@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Verschlüsselte Daten sind jetzt an ihren Datensatz gebunden (#12): Gesundheits- und Bankdaten an die Person, Ernährung, Allergien und Antworten an die Anmeldung; je Organisation und Zweck ein eigener Schlüssel. Ein Wert, der in einen anderen Datensatz kopiert wird, lässt sich nicht mehr öffnen, und in die verschlüsselten Felder schreibt nur noch der Server. Nach dem Update einmal `sms-admin.py seal` ausführen (stellt die vorhandenen Werte um).
+
 - Live-Aktualisierung nur noch für angemeldete Nutzer: Wer nicht angemeldet ist, bekommt keine Verbindung mehr und sieht damit auch nicht, wann etwas angelegt oder gelöscht wird. (#16)
 
 - Lastschriften (Finanzen → Lastschriften): Zurücknehmen geht nur noch in den ersten 7 Tagen. Danach wird eine Lastschrift mit Grund als storniert vermerkt und bleibt erhalten (Aufbewahrungspflicht); eine im Kassenbuch verbuchte Lastschrift lässt sich nicht mehr zurücknehmen. Neue Spalte „Stand“ (verbucht, storniert). Das Lesen der Antworten von Anmeldungen wird jetzt wie Ernährung und Allergien protokolliert; Exporte mit Gesundheits- oder Bankdaten meldet nur, wer diese Daten lesen darf. (#14)

@@ -3,6 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
+select set_config('sms.via_api', 'on', true);  -- writes of encrypted columns as sms-api does them (#12)
 select plan(11);
 
 select app.apply_config('{"slug": "test-ausk", "name": "Stamm A", "roles": [{"key": "admin", "name": "Admin", "permissions": ["org.admin", "persons.write"]}]}');

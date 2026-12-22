@@ -1,6 +1,7 @@
 // The mailer of an organization: its own SMTP server (mail_settings, Verwaltung → Organisation → Mail), or the
 // server's fallback from .env (SMTP_*, MAIL_DRY_RUN) while it has none. Rebuilt when the settings change.
 import { createMailer } from './mail.js'
+import { smtpPlace } from './secrets.js'
 
 export function createMailers ({ db, secrets, fallback }) {
   const base = createMailer(fallback)
@@ -33,7 +34,7 @@ export function createMailers ({ db, secrets, fallback }) {
       if (hit?.stamp === stamp) {
         return hit.mailer
       }
-      const mailer = fromSettings(row, secrets.decrypt(row.password_enc))
+      const mailer = fromSettings(row, secrets.decrypt(row.password_enc, smtpPlace(org)))
       cache.set(org, { stamp, mailer })
       return mailer
     },

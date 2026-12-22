@@ -24,13 +24,21 @@ Row-level security in Postgres decides every read and write of the app (see `dep
 
 - **Where:** in sms-api (`deploy/api/src/vault.js`), never in the database. The key `DATA_KEY` is only in sms-api's
   environment (`deploy/.env`); the database, its dumps and backups hold only ciphertext.
-- **How:** AES-256-GCM per value (random 96-bit nonce, 128-bit tag); the value is JSON, so types survive. Stored as
-  `enc:v1:<key id>:<base64 of nonce | tag | ciphertext>`. The additional authenticated data binds each value to its
-  organization, section and field (`<org>|health|allergies`; SEPA files to their run), so a value moved elsewhere fails
-  to decrypt. The key is derived from `DATA_KEY` with SHA-256; the key id (8 hex characters of a hash of the key) tells
-  which key a value needs and reveals nothing about the key.
+- **How:** AES-256-GCM per value (random 96-bit nonce, 128-bit tag, the tag length is checked); the value is JSON, so types
+  survive. Stored as `enc:v2:<key id>:<base64 of nonce | tag | ciphertext>` (#12). The additional authenticated data binds
+  each value to its organization, section, field **and row** (a member's health and bank data to the person, a
+  registration's diet, allergies and answers to the registration, an incident to the incident; SEPA files, signatures and
+  documents to their run, submission or file), so a value copied to another field, organization or person fails to
+  decrypt. The key is derived from `DATA_KEY` with HKDF-SHA256, one key per purpose (section) and organization; the key id
+  (8 hex characters of a hash) tells which `DATA_KEY` a value needs and reveals nothing about it. Values of the older
+  format `enc:v1:` (one SHA-256 key, bound to organization, section and field only) stay readable until
+  `sms-admin.py seal` moved them to v2. Taking a registration over as a member re-encrypts diet and allergies for the
+  person (sms-api, `POST /api/sensitive/registrations/:id/to-member`). The secrets the app stores (SMTP password, storage
+  credentials, `SETTINGS_KEY`) are bound to their organization or purpose the same way (`v2:`).
 - **Enforced by the database:** check constraints (`sealed`, `app.is_sealed`) refuse clear text in
-  `person_details.data`, `event_registrations.diet/allergies/answers` and `sepa_runs.xml`, whoever writes.
+  `person_details.data`, `event_registrations.diet/allergies/answers` and `sepa_runs.xml`, whoever writes. Logins cannot
+  write those columns at all (trigger `app.guard_sealed_columns`): only sms-api, which marks its own writes, so nobody can
+  copy a ciphertext into another row through the API.
 - **Reading:** only through sms-api: `POST /api/sensitive/persons`, `POST /api/sensitive/registrations`, the SEPA
   download, the data exports. sms-api reads the rows *as the user* (row-level security applies) and decrypts. There is
   deliberately no endpoint that decrypts a value it is given, so stolen ciphertext can't be decrypted through the app.
@@ -66,7 +74,8 @@ Key rotation (e.g. after the key may have leaked):
 1. In `deploy/.env`: move the current value to `DATA_KEY_OLD`, put a new random value into `DATA_KEY`
    (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"` written straight into the file, never printed).
 2. `docker compose up -d api`, then `python3 sms-admin.py seal` (re-encrypts everything with the new key: health and bank data,
-   registrations, SEPA files, the drawn signatures and the stored documents of the members).
+   registrations, SEPA files, the drawn signatures and the stored documents of the members). `seal` also moves values of the
+   old format v1 to v2; run it once after updating to the release with #12.
 3. Remove `DATA_KEY_OLD`, `docker compose up -d api`; update the copy in the password manager.
 
 Old backups still need the old key: keep it as long as those backups are kept (Backrest: up to 12 months).

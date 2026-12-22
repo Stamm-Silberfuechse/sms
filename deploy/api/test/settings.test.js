@@ -8,13 +8,15 @@ import { createSecrets } from '../src/secrets.js'
 
 test('stored secrets are encrypted and only readable with the same key', () => {
   const a = createSecrets('key-one')
-  const stored = a.encrypt('smtp-geheim')
-  assert.ok(stored.startsWith('v1:') && !stored.includes('smtp-geheim'))
-  assert.notEqual(a.encrypt('smtp-geheim'), stored, 'a new nonce every time')
-  assert.equal(a.decrypt(stored), 'smtp-geheim')
-  assert.equal(createSecrets('key-two').decrypt(stored), null)
-  assert.equal(createSecrets('').decrypt(stored), null)
-  assert.equal(a.decrypt(`${stored.slice(0, -4)}AAAA`), null, 'tampering is detected')
+  const stored = a.encrypt('smtp-geheim', 'smtp|org-a')
+  assert.ok(stored.startsWith('v2:') && !stored.includes('smtp-geheim'))
+  assert.notEqual(a.encrypt('smtp-geheim', 'smtp|org-a'), stored, 'a new nonce every time')
+  assert.equal(a.decrypt(stored, 'smtp|org-a'), 'smtp-geheim')
+  assert.equal(a.decrypt(stored, 'smtp|org-b'), null, 'bound to its place (#12): not for another organization')
+  assert.equal(createSecrets('key-two').decrypt(stored, 'smtp|org-a'), null)
+  assert.equal(createSecrets('').decrypt(stored, 'smtp|org-a'), null)
+  assert.equal(a.decrypt(`${stored.slice(0, -4)}AAAA`, 'smtp|org-a'), null, 'tampering is detected')
+  assert.equal(a.decrypt('v2:AAAA', 'smtp|org-a'), null, 'too short to hold a tag')
 })
 
 test('the security setting decides TLS', () => {
@@ -65,7 +67,7 @@ test('the password is stored encrypted, never returned, and never logged', async
   assert.equal(res.statusCode, 200)
   assert.equal(res.json().has_password, true)
   assert.ok(!res.body.includes('geheim') && !res.body.includes(stored().password_enc))
-  assert.equal(secrets.decrypt(stored().password_enc), 'geheim')
+  assert.equal(secrets.decrypt(stored().password_enc, 'smtp|o'), 'geheim')
   assert.ok(!JSON.stringify(events).includes('geheim'))
   assert.equal(events[0][2], 'update')
   assert.equal(events[0][5].password.new, 'neu gesetzt')

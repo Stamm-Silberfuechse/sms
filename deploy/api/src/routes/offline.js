@@ -8,7 +8,7 @@
 //   POST /api/offline/events/:id/incidents   {id, person_id?, registration_id?, person_name, occurred_at, text}   note one
 import { HttpError } from '../errors.js'
 import { variantName } from '../thumbs.js'
-import { context, openObject } from '../vault.js'
+import { context, openObject, personRow } from '../vault.js'
 import { openRegistration } from './sensitive.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -18,9 +18,9 @@ const MAX_PHOTO = 200 * 1024
 export const deviceLabel = value => String(value ?? '').replaceAll(/[^\p{L}\p{N} .,·()/_-]/gu, '').trim().slice(0, 120)
 
 /** the text of an incident; null when it cannot be opened (another DATA_KEY) */
-export function openIncident (vault, org, note) {
+export function openIncident (vault, org, note, id) {
   try {
-    return vault.open(note, context(org, 'health', 'incident'))
+    return vault.open(note, context(org, 'health', 'incident', `incident:${id}`))
   } catch {
     return null
   }
@@ -31,14 +31,14 @@ export function openBundle (vault, bundle) {
   const org = bundle.organization_id
   let unreadable = 0
   const participants = bundle.participants.map(p => {
-    const health = openObject(vault, p.health ?? {}, { org, section: 'health' })
+    const health = openObject(vault, p.health ?? {}, { org, section: 'health', row: personRow(p.person_id) })
     unreadable += health.unreadable.length
     const registration = p.registration
       ? { id: p.registration.id, ...openRegistration(vault, { ...p.registration, organization_id: org }) }
       : null
     return { ...p, health: health.values, registration }
   })
-  const incidents = (bundle.incidents ?? []).map(({ note, ...i }) => ({ ...i, text: openIncident(vault, org, note) }))
+  const incidents = (bundle.incidents ?? []).map(({ note, ...i }) => ({ ...i, text: openIncident(vault, org, note, i.id) }))
   return { bundle: { ...bundle, participants, incidents }, unreadable }
 }
 
@@ -123,7 +123,7 @@ export default async function offline (app, { db, vault, storageUrl, serviceKey 
       await db.logEvent(event.organization_id, req.claims.sub, 'sensitive.read', 'privacy', `Vorfälle: ${event.title}`,
         { purpose: 'Vorfälle', incidents: rows.length }, { event_id: req.params.id })
     }
-    return rows.map(({ note, ...r }) => ({ ...r, text: openIncident(vault, event.organization_id, note) }))
+    return rows.map(({ note, ...r }) => ({ ...r, text: openIncident(vault, event.organization_id, note, r.id) }))
   })
 
   app.post('/api/offline/events/:id/incidents', async req => {
@@ -144,7 +144,7 @@ export default async function offline (app, { db, vault, storageUrl, serviceKey 
         (select p.id from public.persons p where p.id = ${b.person_id ?? null}::uuid and p.organization_id = ${org}::uuid),
         (select r.id from public.event_registrations r where r.id = ${b.registration_id ?? null}::uuid and r.event_id = ${req.params.id}::uuid),
         ${String(b.person_name ?? '').trim().slice(0, 200)}, ${new Date(occurred).toISOString()}::timestamptz,
-        ${vault.seal(text, context(org, 'health', 'incident'))}, ${req.claims.sub}::uuid
+        ${vault.seal(text, context(org, 'health', 'incident', `incident:${b.id}`))}, ${req.claims.sub}::uuid
       on conflict (id) do nothing
       returning id`, req.claims.sub)
     return { ok: true, created: Boolean(saved) }

@@ -2,6 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
+select set_config('sms.via_api', 'on', true);  -- writes of encrypted columns as sms-api does them (#12)
 select plan(16);
 
 select app.apply_config('{"slug": "test-frist", "name": "Stamm F", "roles": [{"key": "admin", "name": "Admin", "permissions": ["org.admin"]}]}');
@@ -70,7 +71,7 @@ select is((select contact_name || contact_email || contact_phone from registrati
   'the contact data of the old registration are emptied');
 select is((select first_name || '|' || last_name || '|' || coalesce(birthday::text, '') from event_registrations where id = pg_temp.id('guest')),
   '(gelöscht)||', 'the guest''s name and birthday are gone, the registration stays for the numbers');
-select is((select count(*)::int from registration_signatures), 1, 'one signature is left (the younger one)');
+select is((select count(*)::int from registration_signatures where organization_id = pg_temp.id('org')), 1, 'one signature is left (the younger one)');
 select is((select count(*)::int from app.retention_candidates(pg_temp.id('org'))), 0, 'nothing is due any more');
 select is((select changes ->> 'registration_contact' from activity_log where action = 'privacy.retention' and organization_id = pg_temp.id('org')),
   '2', 'one entry in the activity log names the counts');

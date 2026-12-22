@@ -58,6 +58,8 @@ docker compose up -d >/dev/null
 
 echo "== database"
 python3 sms-admin.py migrate
+# encrypted values in the current format and key (moves format v1 to v2 after #12; does nothing when all is current)
+python3 sms-admin.py seal
 
 echo "== app"
 sh ./build-frontend.sh "$SITE_DIR" | tail -n 1

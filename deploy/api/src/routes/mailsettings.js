@@ -4,6 +4,7 @@
 //   POST /api/admin/mail-settings/test          check the login (and with send: true a test mail to oneself)
 import { HttpError, requirePermission } from '../errors.js'
 import { textToHtml } from '../mail.js'
+import { smtpPlace } from '../secrets.js'
 
 const EMAIL = /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/
 const HOST = /^[a-z0-9.-]{1,253}$/i
@@ -15,7 +16,7 @@ export default async function mailSettings (app, { db, mailers, secrets, fallbac
     return row
       ? {
           configured: true, host: row.host, port: row.port, security: row.security, username: row.username,
-          has_password: Boolean(row.password_enc), password_readable: !row.password_enc || secrets.decrypt(row.password_enc) !== null,
+          has_password: Boolean(row.password_enc), password_readable: !row.password_enc || secrets.decrypt(row.password_enc, smtpPlace(row.organization_id)) !== null,
           dry_run: row.dry_run, reply_to: row.reply_to, updated_at: row.updated_at,
         }
       : { configured: false, host: '', port: 587, security: 'starttls', username: '', has_password: false, password_readable: true, dry_run: true, reply_to: '' }
@@ -52,7 +53,7 @@ export default async function mailSettings (app, { db, mailers, secrets, fallbac
       if (b.password && !secrets.configured) {
         throw new HttpError(503, 'Passwörter können nicht gespeichert werden: SETTINGS_KEY fehlt auf dem Server.')
       }
-      passwordEnc = b.password ? secrets.encrypt(b.password) : null
+      passwordEnc = b.password ? secrets.encrypt(b.password, smtpPlace(org)) : null
     }
     const dryRun = b.dry_run !== false
     await db.asService(tx => tx`
@@ -83,7 +84,7 @@ export default async function mailSettings (app, { db, mailers, secrets, fallbac
     if (!row?.host) {
       throw new HttpError(422, 'Erst einen Server eintragen und speichern.')
     }
-    const password = secrets.decrypt(row.password_enc)
+    const password = secrets.decrypt(row.password_enc, smtpPlace(org))
     if (row.password_enc && password === null) {
       throw new HttpError(422, 'Das gespeicherte Passwort lässt sich nicht lesen (SETTINGS_KEY geändert?). Bitte neu eingeben.')
     }

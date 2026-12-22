@@ -48,7 +48,7 @@ let bankBefore
   bankBefore = sensitive.persons[kid.id]?.bank ?? null
   await apiCall(parent, 'PUT', `/api/sensitive/persons/${kid.id}/bank`, { data: { ...bankBefore, iban: 'DE00 E2E 0000' } })
   const [stored] = await rest(parent, `person_details?person_id=eq.${kid.id}&section=eq.bank&select=data`)
-  check((stored?.data?.iban ?? '').startsWith('enc:v1:') && !JSON.stringify(stored).includes('E2E'), 'the database holds the IBAN only encrypted')
+  check((stored?.data?.iban ?? '').startsWith('enc:v2:') && !JSON.stringify(stored).includes('E2E'), 'the database holds the IBAN only encrypted')
   await parent.goto(`${APP}/mitglieder/${kid.id}`)
   await parent.locator('[data-test=person-menu]').click()
   await parent.locator('.v-overlay--active .v-list-item', { hasText: 'Änderungen' }).click()

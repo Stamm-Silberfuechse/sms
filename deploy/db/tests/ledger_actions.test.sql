@@ -2,6 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
+select set_config('sms.via_api', 'on', true);  -- writes of encrypted columns as sms-api does them (#12)
 select plan(8);
 
 select app.apply_config('{"slug": "test-lac", "name": "Stamm A", "groups": [{"name": "Stamm A"}],
@@ -24,7 +25,7 @@ insert into ids select 'b', id from ledger_actions where name = 'Lager B';
 insert into ids select 'ev', id from events where title = 'Sommerlager';
 insert into registration_submissions (organization_id, event_id, contact_name, contact_email) select id, (select id from ids where name = 'ev'), 'Eltern', 'e@example.org' from ids where name = 'org';
 insert into event_registrations (organization_id, event_id, submission_id, first_name, last_name, status)
-  select (select id from ids where name = 'org'), (select id from ids where name = 'ev'), (select id from registration_submissions limit 1), 'Kind' || n, 'Test', s::registration_status
+  select (select id from ids where name = 'org'), (select id from ids where name = 'ev'), (select id from registration_submissions where organization_id = (select id from ids where name = 'org') limit 1), 'Kind' || n, 'Test', s::registration_status
   from (values (1, 'registered'), (2, 'registered'), (3, 'cancelled')) v(n, s);
 
 create function pg_temp.entry(dir text, cents bigint, txt text, splits jsonb) returns jsonb language sql as $$
