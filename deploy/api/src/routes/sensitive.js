@@ -18,6 +18,11 @@ const MAX_VALUE = 4000
 
 const purposeOf = body => String(body?.purpose ?? '').trim().slice(0, 80)
 
+/** whether a registration row holds anything encrypted (diet, allergies or answers): reading it is logged */
+export function hasSensitive (r) {
+  return Boolean(r.diet || r.allergies || (r.answers && typeof r.answers === 'object' && Object.keys(r.answers).length > 0))
+}
+
 /** diet, allergies and answers of registration rows, decrypted */
 export function openRegistration (vault, r) {
   const one = (field, section, key) => {
@@ -191,11 +196,12 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
       from public.event_registrations r join public.events e on e.id = r.event_id
       where r.event_id = ${b.event}`)
     const registrations = Object.fromEntries(rows.map(r => [r.id, openRegistration(vault, r)]))
-    const withHealth = rows.filter(r => r.diet || r.allergies)
-    if (withHealth.length > 0) {
-      await db.logEvent(withHealth[0].organization_id, req.claims.sub, 'sensitive.read', 'privacy',
-        `Ernährung/Allergien der Anmeldungen: ${withHealth[0].title}`,
-        { purpose: purposeOf(b), registrations: withHealth.length }, { event_id: b.event })
+    // every read of the encrypted parts is logged (#14): diet and allergies, and the answers to the event's questions
+    const read = rows.filter(r => hasSensitive(r))
+    if (read.length > 0) {
+      await db.logEvent(read[0].organization_id, req.claims.sub, 'sensitive.read', 'privacy',
+        `Ernährung, Allergien und Antworten der Anmeldungen: ${read[0].title}`,
+        { purpose: purposeOf(b), registrations: read.length }, { event_id: b.event })
     }
     return { registrations }
   })
@@ -206,8 +212,10 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
     if (!UUID.test(b.org ?? '') || sections.length === 0) {
       throw new HttpError(400, 'Ungültige Anfrage.')
     }
-    const [{ member }] = await db.asUser(req.claims, tx => tx`select app.is_member(${b.org}::uuid) as member`)
-    if (!member) {
+    // only who may read every section in the export (#14): health.read, bank.read
+    const [{ allowed }] = await db.asUser(req.claims, tx => tx`
+      select bool_and(app.can(${b.org}::uuid, s || '.read')) as allowed from unnest(${sections}::text[]) s`)
+    if (!allowed) {
       throw new HttpError(403, 'Dafür fehlt dir die Berechtigung.')
     }
     await db.logEvent(b.org, req.claims.sub, 'sensitive.export', 'privacy',

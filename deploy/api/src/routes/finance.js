@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process'
 // Finances (Kassenwart): SEPA direct debits of the yearly fees.
 //   POST   /api/finance/sepa                 build the XML for the open fees of a year (fees.write and bank.read)
 //   GET    /api/finance/sepa/:id/xml?org=     download a run's XML again (fees.read)
-//   DELETE /api/finance/sepa/:id?org=        undo a run (the bank refused the file): its fees are open again
+//   DELETE /api/finance/sepa/:id?org=&note=  undo a run: its fees are open again; up to 7 days old it is deleted, older it is marked as
+//                                            cancelled (note = the reason), booked in the ledger it is refused (public.sepa_run_undo)
 //   GET    /api/finance/bank-status?org=     per member only what is missing for a debit, no bank details
 //   GET    /api/finance/event-debit/preview?org=&event=   who would be debited for an event, and who is left out (fees.read and bank.read)
 //   POST   /api/finance/event-debit          build the XML for the registered members of an event, registration closed (fees.write and bank.read)
@@ -18,6 +19,7 @@ import { context, openObject } from '../vault.js'
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../sepa/sepa_build.py')
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** runs the Python builder: JSON in, JSON out */
 export function runSepa (request, { python = 'python3', script = SCRIPT } = {}) {
@@ -401,20 +403,26 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
   app.delete('/api/finance/sepa/:id', async req => {
     const org = req.query.org
     await requirePermission(db, req.claims, org, 'fees.write')
-    const [run] = await db.asService(async tx => {
-      await tx`update public.fee_entries set sepa_run_id = null, collected_at = null where sepa_run_id = ${req.params.id} and organization_id = ${org}`
-      // an event debit: its registrations are unpaid again (the debit row goes with the run)
-      await tx`
-        update public.event_registrations set paid = false
-        where organization_id = ${org} and status = 'registered'
-          and event_id = (select event_id from public.event_debits where sepa_run_id = ${req.params.id})
-          and person_id = any (coalesce((select person_ids from public.event_debits where sepa_run_id = ${req.params.id}), '{}'))`
-      return tx`delete from public.sepa_runs where id = ${req.params.id} and organization_id = ${org} returning year, count, total`
-    }, req.claims.sub)
-    if (!run) {
-      throw new HttpError(404, 'Diese Lastschrift gibt es nicht.')
+    if (!UUID.test(req.params.id ?? '')) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
     }
-    await db.logEvent(org, req.claims.sub, 'sepa.delete', 'fees', `Lastschrift ${run.year ?? 'Termin'} zurückgenommen`, { count: run.count, total: Number(run.total) })
-    return { ok: true }
+    const note = String(req.query.note ?? '').slice(0, 500)
+    // public.sepa_run_undo decides (#14): booked = refused, up to 7 days = deleted, older = marked as cancelled with a reason
+    let run
+    try {
+      [{ run }] = await db.asUser(req.claims, tx => tx`select public.sepa_run_undo(${req.params.id}::uuid, ${note}) as run`)
+    } catch (error) {
+      if (error.code === '22023') {
+        throw new HttpError(409, error.message)
+      }
+      if (error.code === '42501') {
+        throw new HttpError(404, 'Diese Lastschrift gibt es nicht.')
+      }
+      throw error
+    }
+    const what = `Lastschrift ${run.year ?? 'Termin'}`
+    await db.logEvent(org, req.claims.sub, run.how === 'deleted' ? 'sepa.delete' : 'sepa.cancel', 'fees',
+      run.how === 'deleted' ? `${what} zurückgenommen` : `${what} storniert: ${note.trim()}`, { count: run.count, total: Number(run.total) })
+    return { ok: true, how: run.how }
   })
 }

@@ -48,3 +48,11 @@ test('Authentik data: the fields of the login, group names sorted; nothing witho
   }
   assert.equal(await authentikData({ configured: true, userByUuid: down }, 'u'), null)
 })
+
+test('reading registrations is logged when anything encrypted is in them, answers included (#14)', async () => {
+  const { hasSensitive } = await import('../src/routes/sensitive.js')
+  assert.equal(hasSensitive({ diet: '', allergies: '', answers: {} }), false)
+  assert.equal(hasSensitive({ diet: '', allergies: '', answers: null }), false)
+  assert.equal(hasSensitive({ diet: '', allergies: '', answers: { t: 'enc:v1:x' } }), true)
+  assert.equal(hasSensitive({ diet: 'enc:v1:x', allergies: '', answers: {} }), true)
+})

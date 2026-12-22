@@ -155,8 +155,11 @@ services:
     mem_limit: 256m
     entrypoint: ["rclone"]
     command: >-
-      rcd --rc-addr :5572 --rc-user ${GATEWAY_RC_USER:-} --rc-pass ${GATEWAY_RC_PASS:-}
-      --config /config/rclone.conf --cache-dir /cache
+      rcd --rc-addr :5572 --config /config/rclone.conf --cache-dir /cache
+    environment:
+      # the remote control's login as environment, not on the command line (where `ps` and `docker inspect` of the command show it, #14)
+      RCLONE_RC_USER: ${GATEWAY_RC_USER:-}
+      RCLONE_RC_PASS: ${GATEWAY_RC_PASS:-}
     tmpfs:
       - /config:size=1m
     volumes:

@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Lastschriften (Finanzen → Lastschriften): Zurücknehmen geht nur noch in den ersten 7 Tagen. Danach wird eine Lastschrift mit Grund als storniert vermerkt und bleibt erhalten (Aufbewahrungspflicht); eine im Kassenbuch verbuchte Lastschrift lässt sich nicht mehr zurücknehmen. Neue Spalte „Stand“ (verbucht, storniert). Das Lesen der Antworten von Anmeldungen wird jetzt wie Ernährung und Allergien protokolliert; Exporte mit Gesundheits- oder Bankdaten meldet nur, wer diese Daten lesen darf. (#14)
+
 ## 2026.12.21+10 – 21.12.2026
 
 - Datenauskunft vollständig (#27): Sie enthält jetzt auch Dokumente (Angaben zur Datei), Unterschriften (als Bild), Markierungen auf Fotos, den Änderungsverlauf, Einsichtnahmen in Führungszeugnisse und die Daten des Logins in Authentik; die eigene Auskunft unter „Mein Konto“ wird protokolliert. Wird eine Person mit Login gelöscht, steht der Login unter Verwaltung → Zugänge als „Person gelöscht“, bis er in Authentik gelöscht und hier als erledigt markiert ist.

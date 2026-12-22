@@ -197,7 +197,7 @@
     const [d, all, r, e, a, c] = await Promise.all([
       supabase.rpc('ledger_dues', { org, y: year.value }),
       supabase.rpc('ledger_dues', { org }),
-      supabase.from('sepa_runs').select('id, reference, total, count, collection_date').eq('organization_id', org).is('ledger_entry_id', null).order('collection_date', { ascending: false }),
+      supabase.from('sepa_runs').select('id, reference, total, count, collection_date').eq('organization_id', org).is('ledger_entry_id', null).is('cancelled_at', null).order('collection_date', { ascending: false }),
       supabase.from('ledger_entries').select('id, text, amount_cents, entry_date').eq('organization_id', org).eq('status', 'booked').eq('direction', 'in').eq('kind', 'entry').order('entry_date', { ascending: false }).limit(500),
       supabase.from('ledger_accounts').select('*').eq('organization_id', org).eq('active', true).order('name'),
       supabase.from('ledger_categories').select('*').eq('organization_id', org).eq('active', true).order('name'),
