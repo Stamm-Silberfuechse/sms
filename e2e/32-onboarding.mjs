@@ -44,11 +44,14 @@ for (let i = 0; i < 30 && await page.locator('[data-test=tour-next]').textConten
   await page.locator('[data-test=tour-next]').click()
 }
 titles.push((await stepTitle(page).textContent())?.trim())
+const navVisible = () => page.locator('.v-navigation-drawer').evaluate(el => el.getBoundingClientRect().right > 20 && getComputedStyle(el).visibility !== 'hidden')
+check(await navVisible(), 'the navigation stays visible during the tour (#39)')
 check(titles.includes('Verwaltung') && titles.includes('Kassenbuch') && titles.includes('Mails'), 'the administration sees Kassenbuch, Mails and Verwaltung', titles.join(', '))
 await shot(page, 'tour-last')
 await page.locator('[data-test=tour-next]').click()
 await tour(page).waitFor({ state: 'detached', timeout: 5000 })
 check((await rest(page, 'onboarding?key=eq.tour&select=status'))[0]?.status === 'done', 'finishing is stored as done')
+check(await navVisible(), 'and after it (#39)')
 
 console.log('3. Cancel, remember')
 await page.goto(APP + '/einstellungen')

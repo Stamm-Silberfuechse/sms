@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Die Einführung blendet auf dem Desktop die Navigation nicht mehr aus, weder während der Tour noch danach. (#39)
+
 - Rollentausch („Ansehen als …“) ist wieder schnell: Die Mitgliederliste lud als „Mitglied“ oder „Kassenwart“ bis zu 11 Sekunden und brach unter Last ab, jetzt unter einer halben. (#38)
 
 - Auf dem Desktop stehen Brotkrumen, Seitentitel und Inhalt enger beieinander; der Inhalt beginnt weiter oben. (#41)

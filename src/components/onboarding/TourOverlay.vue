@@ -113,8 +113,11 @@
     if (!s) {
       return
     }
-    // a phone shows the navigation only as a drawer
-    drawer.value = Boolean(s.drawer) && Boolean(props.temporary)
+    // a phone or tablet shows the navigation only as a drawer, opened for the steps that point into it; on a desktop
+    // the navigation is a rail that always stays (#39: setting it here hid it for good)
+    if (props.temporary) {
+      drawer.value = Boolean(s.drawer)
+    }
     await nextTick()
     if (s.target && !s.drawer) {
       document.querySelector(s.target)?.scrollIntoView({ block: 'center', behavior: 'instant' })
