@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Dokumentation unter docs.sms.stamm-silberfuechse.de: Nutzung, Verwaltung, Betrieb und Entwicklung. (#44)
+
 - Genderneutrale Texte: z. B. „Absendeadresse“ statt „Absender“, „Kosten je Person“, „Fotograf*in“, „Kontoinhaber*in“, „Anmeldename“; Meldungen von Server und Datenbank ebenso. (#40)
 
 - Die Einführung blendet auf dem Desktop die Navigation nicht mehr aus, weder während der Tour noch danach. (#39)

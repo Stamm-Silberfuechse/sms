@@ -455,6 +455,12 @@ signed links and the app stay as they are.
 - The Backrest plans cover the local gateway volume only if it is mounted into Backrest (as `storage-data` was); files on S3/Nextcloud/Drive are
   that service's business (versions, trash).
 
+## Documentation (#44)
+
+`docs/mkdocs.yml` + `docs/seiten/` (Material for MkDocs, German). `build-docs.sh <web root>` builds it in a container
+(`--strict`: broken links fail the build) and switches a relative symlink to the new build (three kept). On this host:
+`deploy/build-docs.sh /opt/stacks/caddy/site/sms-docs`, served by Caddy as `docs.sms.stamm-silberfuechse.de`.
+
 ## Versions
 
 The version is `<year>.<month>.<day>+<iteration of the day>`, e.g. `2026.10.22+3`: the date of the commit (Europe/Berlin, no leading

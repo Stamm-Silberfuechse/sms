@@ -1,0 +1,100 @@
+# Dokumentation unter docs.sms.stamm-silberfuechse.de (#44). Bauen: deploy/build-docs.sh <Zielordner>
+# Lokal ansehen: docker run --rm -p 8000:8000 -v $PWD/docs:/docs squidfunk/mkdocs-material:9.7.1 serve -a 0.0.0.0:8000
+site_name: SMS – Dokumentation
+site_description: Handbuch für das Silberfuchs-Management-System
+site_url: https://docs.sms.stamm-silberfuechse.de/
+repo_url: https://github.com/Stamm-Silberfuechse/sms
+repo_name: Stamm-Silberfuechse/sms
+edit_uri: edit/main/docs/seiten/
+docs_dir: seiten
+copyright: SMS ist freie Software unter der EUPL-1.2
+
+theme:
+  name: material
+  language: de
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Dunkles Design }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Helles Design }
+  font: false
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+extra_css:
+  - assets/extra.css
+
+plugins:
+  - search:
+      lang: de
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+nav:
+  - Start: index.md
+  - Nutzung:
+      - nutzung/index.md
+      - Anmelden und Mein Konto: nutzung/konto.md
+      - Übersicht und Suche: nutzung/uebersicht.md
+      - Mitglieder, Haushalte, Gruppen: nutzung/mitglieder.md
+      - Kalender und Anmeldungen: nutzung/kalender.md
+      - Chronik und Fotos: nutzung/fotos.md
+      - Mails: nutzung/mails.md
+      - Kassenbuch und Beiträge: nutzung/finanzen.md
+      - Fahrtenmappe (offline): nutzung/fahrtenmappe.md
+  - Verwaltung:
+      - verwaltung/index.md
+      - Zugänge und Rollen: verwaltung/zugaenge.md
+      - Organisation: verwaltung/organisation.md
+      - Datenschutz: verwaltung/datenschutz.md
+  - Betrieb:
+      - betrieb/index.md
+      - Installation: betrieb/installation.md
+      - Konfiguration: betrieb/konfiguration.md
+      - Updates und Backups: betrieb/updates.md
+      - Schlüssel und Verschlüsselung: betrieb/schluessel.md
+  - Entwicklung:
+      - entwicklung/index.md
+      - Architektur: entwicklung/architektur.md
+      - Tests und Checks: entwicklung/tests.md
+      - Mitmachen: entwicklung/mitmachen.md

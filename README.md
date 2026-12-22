@@ -26,6 +26,7 @@ organization: everything specific to one organization lives in a config file.
 | `src/` | the app: `pages/`, `components/`, `stores/` (session, organization data), `plugins/` (auth, supabase, vuetify) |
 | `deploy/` | backend stack (`compose.yaml`), database migrations and tests, `sms-admin.py` (migrate, provision, import, test), `build-frontend.sh` |
 | `deploy/IMPORT.md` | import format for an organization's data |
+| `docs/` | documentation at https://docs.sms.stamm-silberfuechse.de (Material for MkDocs: `docs/mkdocs.yml`, pages in `docs/seiten/`, built by `deploy/build-docs.sh`) |
 | `docs/privacy.md` | data protection: encryption, keys, logs, retention, rights; operator checklist; German templates in `docs/privacy/` |
 | `docs/media-and-faces.md` | photos, publishing with consent; plan for face recognition and S3 storage |
 | `docs/TODO.md` | things for later (videos, Drive, face recognition, imports) |

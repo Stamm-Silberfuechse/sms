@@ -1,0 +1,21 @@
+/* Farben der App (src/plugins/vuetify.ts): Rot der Silberfüchse, hell und dunkel */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #8d1d23;
+  --md-primary-fg-color--light: #cc666b;
+  --md-primary-fg-color--dark: #6b151a;
+  --md-accent-fg-color: #cc666b;
+  --md-typeset-a-color: #8d1d23;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #5c1418;
+  --md-primary-fg-color--light: #cc666b;
+  --md-primary-fg-color--dark: #3d0d10;
+  --md-accent-fg-color: #e09a9e;
+  --md-typeset-a-color: #e09a9e;
+}
+
+.md-header__button.md-logo img {
+  height: 1.8rem;
+}
