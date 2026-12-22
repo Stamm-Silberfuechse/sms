@@ -15,6 +15,18 @@ Solange das nicht geschehen ist, zeigt die App „Noch nicht freigeschaltet“.
     Zugang kann zu einer Person gehören und über den Haushalt für weitere Personen handeln, z. B. Eltern für ihre Kinder.
     Mehrere Zugänge können zum selben Haushalt gehören.
 
+## Mit Google anmelden
+
+Wenn deine Installation es anbietet, kannst du dich auch mit einem **Google-Konto** anmelden:
+
+- **Neu dabei:** Auf der Anmeldeseite oder unter `/registrieren` wählst du **Google**. Dein Zugang wird angelegt und wartet wie
+  jede Registrierung auf Freigabe.
+- **Schon einen Zugang:** Melde dich wie gewohnt an und wähle unter **Mein Konto → Mit Google verbinden**. Danach geht beides,
+  Passwort und Google.
+- Ein Google-Konto wird **nie automatisch** mit einem bestehenden Zugang zusammengeführt, auch nicht bei gleicher E-Mail-Adresse.
+- **Mehrere Google-Konten für eine Familie:** Jedes Google-Konto ist ein eigener Zugang. Die Verwaltung verknüpft alle mit
+  demselben Haushalt, so wie bei Zugängen mit Passwort.
+
 ## Mein Konto
 
 Unter **Mein Konto** findest du:

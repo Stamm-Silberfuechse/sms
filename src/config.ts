@@ -19,6 +19,11 @@ export interface RuntimeConfig {
     name?: string
     stage?: 'development' | 'beta' | 'staging' | 'production'
   }
+  /** sign-in with Google through Authentik (#42): the source's slug and the Authentik application to return to */
+  google?: {
+    source: string
+    application: string
+  }
   /** look before an organization is known (login page) */
   branding?: {
     primary?: string
@@ -43,4 +48,18 @@ export function useConfig (): RuntimeConfig {
     throw new Error('loadConfig() must run before the app starts')
   }
   return config
+}
+
+/**
+ * The address that starts "Mit Google" at Authentik (#42), or null when it isn't set up. Signed in at Authentik, it links the
+ * Google account to that login; otherwise it signs in a linked account or registers a new one (waiting for approval). Authentik
+ * only follows relative `next` addresses, so it returns through its own launch page of the application.
+ */
+export function googleUrl (cfg: Pick<RuntimeConfig, 'oidc' | 'google'>): string | null {
+  if (!cfg.google?.source) {
+    return null
+  }
+  const origin = new URL(cfg.oidc.issuer).origin
+  const next = `/application/launch/${encodeURIComponent(cfg.google.application)}/`
+  return `${origin}/source/oauth/login/${encodeURIComponent(cfg.google.source)}/?next=${encodeURIComponent(next)}`
 }

@@ -160,7 +160,7 @@ console.log('4. Registration, password reset, invitation (public pages)')
   await guest.getByRole('link', { name: 'Konto erstellen' }).click()
   await guest.getByLabel('E-Mail').waitFor({ timeout: 15_000 })
   check(await guest.getByLabel('Passwort', { exact: true }).count() === 1 && await guest.getByRole('button', { name: 'Konto erstellen' }).count() === 1, 'registration shows the form of the flow')
-  check(await guest.getByText('Administrator deine Registrierung').count() === 1, 'with its note')
+  check(await guest.getByText('Administration deine Registrierung').count() === 1, 'with its note')
   await shot(guest, 'flows-register')
 
   await guest.goto(`${APP}/passwort-vergessen`)
