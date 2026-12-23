@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+## 2026.12.23+1 – 23.12.2026
+
 - Anmelden mit Google (sobald die Installation es eingerichtet hat): neue Zugänge warten auf Freigabe, bestehende verbinden Google unter Mein Konto; ein Google-Konto wird nie automatisch mit einem anderen Zugang zusammengeführt. (#42)
 
 - Dokumentation unter docs.sms.stamm-silberfuechse.de: Nutzung, Verwaltung, Betrieb und Entwicklung. (#44)
