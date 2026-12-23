@@ -193,6 +193,15 @@ for approval → its approvers), sms-api sends and deletes subscriptions the pus
 
 **Photos:** see `../docs/media-and-faces.md` (publishing rule, face recognition and S3 plans).
 
+**Google Calendar copy** (#8, migration 0104, `api/src/calendar-sync.js`, `api/src/gcal.js`, `api/src/routes/googlecalendar.js`): one way, SMS → Google.
+An organization uploads a Google service account key (Verwaltung → Organisation → Kalender; encrypted with `SETTINGS_KEY`, place
+`google-calendar|<org>`, table `google_calendar_settings`, closed to logins); each calendar names its `google_calendar_id` (shared with the
+service account, "Änderungen an Terminen vornehmen") and `google_details` (place, description, groups, links; off = title and time only).
+Triggers on events, event_groups and calendars send `pg_notify('sms_calendar_sync', org)`; sms-api runs 5 s later and every 15 minutes:
+insert, update (by a hash of what was sent), move, remove (`google_calendar_links`, no foreign key so deleted events still go), status per
+calendar in `google_calendar_status`. Events that ended more than 60 days ago are left alone. No Google library: JWT (RS256) → token →
+Calendar REST v3; `GOOGLE_TOKEN_URL` / `GOOGLE_CALENDAR_API` override the endpoints. `provision` keeps a Google id set in the app.
+
 **Event registration** (migration 0013): a calendar allows it (`calendars.registration_enabled`, in the
 app under Verwaltung → Organisation → Kalender), an event switches it on (`events.registration*`:
 deadline, fee per person, limit, notes, own fields) and gets a link `/anmeldung/<registration_slug>`.
