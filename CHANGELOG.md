@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Profilbild als Avatar: Gehört ein Login zu genau einem Mitglied, zeigen Seitenleiste und Mein Konto dessen Profilbild; in Mein Konto lässt es sich über das Kamera-Symbol ändern. Familien-Logins und Logins ohne eigene Person behalten die Initialen. (#60)
+
 - Google Kalender: Alte Termine aus früher genutzten Google-Kalendern lassen sich übernehmen (Verwaltung → Organisation → Kalender → „Alte Termine übernehmen“, mit Vorschau, nichts doppelt). Auch vergangene Termine werden jetzt in die geteilten Google-Kalender kopiert, und wird ein SMS-Kalender von Google getrennt, bleiben die Kopien dort stehen. Behoben: Ganztägige Termine waren in Google einen Tag zu lang. (#58)
 
 ## 2026.12.23+7 – 23.12.2026
