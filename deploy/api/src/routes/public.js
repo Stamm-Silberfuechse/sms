@@ -1,4 +1,4 @@
-// Published galleries, without login. Only photos the database considers public
+// Published galleries, without login. Only photos and videos the database considers public
 // (app.photo_is_public: gallery published, photo approved, nobody without photo consent
 // recognizable), as short-lived signed links. The event's report comes along when it is marked public.
 import { HttpError } from '../errors.js'
@@ -32,7 +32,7 @@ export default async function publicRoutes (app, { db, storageUrl, serviceKey, p
         return {}
       }
       const photos = await tx`
-        select p.id, p.path, p.thumbnail_path, p.width, p.height, p.caption, p.taken_at,
+        select p.id, p.kind, p.duration, p.path, p.thumbnail_path, app.gallery_medium(p.path) as poster_path, p.width, p.height, p.caption, p.taken_at,
                coalesce(nullif(p.photographer_name, ''), (select pe.first_name || ' ' || left(pe.last_name, 1) || '.'
                  from public.persons pe where pe.id = p.photographer_person_id)) as photographer
         from public.gallery_photos p where p.gallery_id = ${gallery.id} and app.photo_is_public(p)
@@ -42,7 +42,8 @@ export default async function publicRoutes (app, { db, storageUrl, serviceKey, p
     if (!gallery) {
       throw new HttpError(404, 'Diese Galerie gibt es nicht oder sie ist nicht öffentlich.')
     }
-    const urls = await sign(photos.flatMap(p => [p.path, p.thumbnail_path]))
+    // a video: the file itself (played with range requests) and its 1024 px poster frame
+    const urls = await sign(photos.flatMap(p => p.kind === 'video' ? [p.path, p.thumbnail_path, p.poster_path] : [p.path, p.thumbnail_path]))
     // short: a withdrawn photo consent must take effect quickly
     reply.header('cache-control', 'private, max-age=60')
     return {
@@ -53,6 +54,7 @@ export default async function publicRoutes (app, { db, storageUrl, serviceKey, p
       photos: photos.map(p => ({
         id: p.id, width: p.width, height: p.height, caption: p.caption, taken_at: p.taken_at, photographer: p.photographer,
         url: urls[p.path], thumbnail_url: urls[p.thumbnail_path],
+        ...(p.kind === 'video' ? { kind: 'video', duration: p.duration, poster_url: urls[p.poster_path] ?? null } : { kind: 'photo' }),
       })),
     }
   })

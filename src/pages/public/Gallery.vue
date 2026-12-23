@@ -46,7 +46,7 @@
             </v-card-text>
           </v-card>
 
-          <p v-if="data.photos.length === 0" class="text-medium-emphasis">Hier sind noch keine Fotos.</p>
+          <p v-if="data.photos.length === 0" class="text-medium-emphasis">Hier sind noch keine Fotos oder Videos.</p>
           <div v-else class="d-flex justify-end mt-n4 mb-1"><TileZoom /></div>
           <PhotoGrid :photos="photos" :urls="urls" @open="i => { index = i; lightbox = true }" />
           <PhotoLightbox v-model="lightbox" v-model:index="index" :photos="photos" :urls="urls" />
@@ -71,6 +71,7 @@
   import { useConfig } from '@/config'
   import { applyBranding } from '@/plugins/vuetify'
   import { formatRange } from '@/utils/events'
+  import { variantPath } from '@/utils/images'
 
   interface PublicGallery {
     gallery: {
@@ -85,7 +86,20 @@
       all_day: boolean
     }
     report: { html: string, author: string | null } | null
-    photos: { id: string, url: string, thumbnail_url: string, width: number, height: number, caption: string, taken_at: string | null, photographer: string | null }[]
+    photos: {
+      id: string
+      url: string
+      thumbnail_url: string
+      /** videos: the 1024 px poster frame */
+      poster_url?: string | null
+      kind?: 'photo' | 'video'
+      duration?: number | null
+      width: number
+      height: number
+      caption: string
+      taken_at: string | null
+      photographer: string | null
+    }[]
   }
 
   const config = useConfig()
@@ -97,13 +111,16 @@
   const lightbox = ref(false)
   const index = ref(0)
 
-  // the shared grid and lightbox work on storage paths; here the "paths" are the photo ids
+  // the shared grid and lightbox work on storage paths; here the "paths" are keys made of the photo ids
+  // (a video's key ends in .mp4, so its poster frame is found by the usual name of the copy)
+  const keyOf = (p: PublicGallery['photos'][number]) => p.kind === 'video' ? `${p.id}/video.mp4` : `${p.id}:full`
   const photos = computed<GalleryPhoto[]>(() => (data.value?.photos ?? []).map(p => ({
-    id: p.id, path: `${p.id}:full`, thumbnail_path: `${p.id}:thumb`, caption: p.caption, taken_at: p.taken_at,
-    width: p.width, height: p.height, photographer_name: p.photographer ?? '',
+    id: p.id, path: keyOf(p), thumbnail_path: `${p.id}:thumb`, caption: p.caption, taken_at: p.taken_at,
+    width: p.width, height: p.height, photographer_name: p.photographer ?? '', kind: p.kind ?? 'photo', duration: p.duration ?? null,
   }) as GalleryPhoto))
   const urls = computed(() => Object.fromEntries((data.value?.photos ?? [])
-    .flatMap(p => [[`${p.id}:full`, p.url], [`${p.id}:thumb`, p.thumbnail_url]])))
+    .flatMap(p => [[keyOf(p), p.url], [`${p.id}:thumb`, p.thumbnail_url],
+                   ...(p.kind === 'video' && p.poster_url ? [[variantPath(keyOf(p), 'md'), p.poster_url]] : [])])))
 
   onMounted(async () => {
     try {

@@ -281,6 +281,20 @@ overview counts them as in use (`app.referenced_objects`). Uploads from before t
 `POST /api/admin/storage/thumbnails` (button "Fehlende Vorschaubilder erzeugen" in Verwaltung → Dateien, 100 per call, `sharp`). Pages fall
 back to the original while a copy is missing.
 
+**Videos in galleries** (#4, migration 0106, `src/utils/videos.ts`, `src/utils/tus.ts`): a video is a row of `gallery_photos` with
+`kind = 'video'`, `mime_type` (video/mp4, video/quicktime, video/webm) and `duration`, so review, tagging, photo consent, `app.photo_is_public`,
+the history, covers and the storage overview/cleanup treat it like a photo. `path` is the file as recorded (`<id>.mp4|.mov|.webm`, no
+transcoding, up to 500 MB: bucket `gallery` and `FILE_SIZE_LIMIT`), `thumbnail_path` (`-thumb.jpg`, 480 px) and `-md.jpg` (1024 px,
+`app.gallery_medium()`) are poster frames drawn by the browser from the frame at 0.5 s (a neutral poster when the browser can't decode the
+video, e.g. HEVC). Capture time and length come from the `mvhd` box of the MP4/MOV (read in the browser; `moov` may sit at the end, only box
+headers and a few KB are read), else the file date. The file goes through Storage's **resumable endpoint** (tus 1.0,
+`/storage/v1/upload/resumable`, 6 MB chunks, a fresh access token per request): a broken connection waits (1 s … 60 s, back at once when the
+browser is online again) and continues from the offset the server reports; the upload address is kept in `localStorage` per file, so picking
+the same file again after a reload uploads only the rest. Storage needs `TUS_URL_EXPIRY_MS` (a day) and, behind the gateway,
+`AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED` (compose.yaml; without it the parts fail with 411 from rclone). People are tagged on the
+poster frame; an event cover from a video shows its poster. Videos play in the lightbox (also the public gallery, whose API adds `kind`,
+`duration`, `poster_url`) with range requests (tested: 206 from the file backend and through the gateway with the local target).
+
 **Media overview** (migration 0030, permission `media.read` for Administration and Stammesführung, page Verwaltung → Medien): read-only tree
 of the Storage buckets with the files' upload time, uploader, size, smaller copies and what uses them (`public.media_list`,
 `media_buckets`; files nothing refers to are marked orphaned). The storage location (`STORAGE_BACKEND`: local disk, or S3 /
@@ -463,9 +477,11 @@ signed links and the app stay as they are.
   member (role Content manager); its ID is the last part of the Drive address. Enter ID and the JSON key in the app.
 - **S3:** any S3 server (empty address = Amazon S3), bucket (optionally with a folder), access key and secret. **Nextcloud/WebDAV:** the WebDAV address
   of the account (`…/remote.php/dav/files/USER/`), user and an app password; "Anderer WebDAV-Server" for servers without Nextcloud's checksums.
-- Known limits of the gateway (rclone's S3 server): copy/move of objects through Storage fails (the app never copies or moves files), range
-  requests return the whole file, and the content type isn't kept. Caddy therefore sets it from the file extension for downloads (`/storage/v1/*`:
-  jpg, png, webp, gif, pdf, txt, mp4; never HTML/SVG). A local cache (2 GB, a week) keeps recently used files close.
+- Known limits of the gateway (rclone's S3 server): copy/move of objects through Storage fails (the app never copies or moves files), and the
+  content type isn't kept. Caddy therefore sets it from the file extension for downloads (`/storage/v1/*`: jpg, png, webp, gif, pdf, txt, mp4,
+  mov, webm; never HTML/SVG). Range requests work with the local target (checked for videos, #4); with Google Drive the whole file loads
+  first. Resumable uploads need `AWS_REQUEST_CHECKSUM_CALCULATION=WHEN_REQUIRED` on Storage (set in compose.yaml). A local cache (2 GB, a week)
+  keeps recently used files close.
 - The Backrest plans cover the local gateway volume only if it is mounted into Backrest (as `storage-data` was); files on S3/Nextcloud/Drive are
   that service's business (versions, trash).
 

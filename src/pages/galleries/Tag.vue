@@ -41,10 +41,22 @@
               max-height="68vh"
               :pending="pendingBox"
               :selected="selectedId"
-              :src="urls[photo.path] ?? urls[photo.thumbnail_path] ?? ''"
+              :src="urls[picturePath(photo)] ?? urls[photo.thumbnail_path] ?? ''"
               @draw="onDraw"
               @select="onSelect"
             />
+
+            <v-alert
+              v-if="isVideo(photo)"
+              class="mt-2"
+              density="compact"
+              icon="mdi-video-outline"
+              type="info"
+              variant="tonal"
+            >
+              Ein Video: Du markierst auf dem Vorschaubild. Markiere alle, die im Video zu erkennen sind, auch ohne Rahmen.
+              <router-link :to="{ name: 'gallery', params: { id: route.params.id }, query: { foto: photo.id } }">Video ansehen</router-link>
+            </v-alert>
 
             <div class="d-flex align-center ga-1 mt-2">
               <v-btn
@@ -298,6 +310,7 @@
   import { withDescendants } from '@/utils/groups'
   import { allowedUses, consentText, personName, publicState, TONES, USES, useStates } from '@/utils/photoPublic'
   import { signedUrls } from '@/utils/storage'
+  import { isVideo, picturePath } from '@/utils/videos'
 
   const SHORTCUTS = [
     { keys: '← →', what: 'voriges / nächstes Foto' },
@@ -478,9 +491,9 @@
       return
     }
     router.replace({ query: { ...route.query, foto: id } })
-    // the full photo for this one and the next
+    // the full photo for this one and the next (a video is tagged on its poster frame)
     const i = photos.value.findIndex(p => p.id === id)
-    const need = [photos.value[i], photos.value[i + 1]].map(p => p?.path).filter((p): p is string => !!p && !urls.value[p])
+    const need = [photos.value[i], photos.value[i + 1]].map(p => p && picturePath(p)).filter((p): p is string => !!p && !urls.value[p])
     if (need.length > 0) {
       signedUrls('gallery', need).then(more => {
         urls.value = { ...urls.value, ...more }

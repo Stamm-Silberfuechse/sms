@@ -12,12 +12,16 @@
     <button
       v-for="(p, i) in photos"
       :key="p.id"
-      :aria-label="p.caption || `Foto ${i + 1}`"
+      :aria-label="p.caption || `${isVideo(p) ? 'Video' : 'Foto'} ${i + 1}`"
       :class="['tile', { selected: selection?.has(p.id) }]"
       type="button"
       @click="selecting ? toggle(p) : $emit('open', i)"
     >
       <img alt="" decoding="async" loading="lazy" :src="urls[p.thumbnail_path]">
+
+      <span v-if="isVideo(p)" class="video-badge" data-test="video-badge">
+        <v-icon icon="mdi-play" size="16" />{{ formatDuration(p.duration) }}
+      </span>
 
       <!-- public or not, and why (tooltip) -->
       <span v-if="badges?.[p.id]" class="status" :title="badges[p.id]!.title">
@@ -36,6 +40,7 @@
   import type { GalleryPhoto } from '@/types/db'
   import { computed } from 'vue'
   import { TILE_MAX, TILE_MIN, useTileSize } from '@/composables/tileSize'
+  import { formatDuration, isVideo } from '@/utils/videos'
 
   const props = withDefaults(defineProps<{
     photos: GalleryPhoto[]
@@ -178,5 +183,20 @@
   top: 4px;
   right: 4px;
   filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.6));
+}
+.video-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 2px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
 }
 </style>

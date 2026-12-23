@@ -129,6 +129,7 @@
   import { useSessionStore } from '@/stores/session'
   import { dateToIso } from '@/utils/format'
   import { formatSize } from '@/utils/storage'
+  import { formatDuration } from '@/utils/videos'
 
   const SOURCES = { exif: 'laut Kamera', video: 'laut Video', file: 'Dateidatum', manual: 'von Hand' } as const
 
@@ -155,6 +156,7 @@
     props.photo.original_name,
     (props.photo.size ?? 0) > 0 ? formatSize(props.photo.size!) : '',
     props.photo.width ? `${props.photo.width} × ${props.photo.height}` : '',
+    props.photo.kind === 'video' ? ['Video', formatDuration(props.photo.duration)].filter(Boolean).join(' ') : '',
   ].filter(Boolean).join(' · ') || '–')
   const photographer = computed(() => props.photo.photographer_person_id
     ? names.value.get(props.photo.photographer_person_id) ?? ''
