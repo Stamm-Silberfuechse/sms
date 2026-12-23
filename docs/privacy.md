@@ -142,8 +142,11 @@ marks it "Person gelöscht" until the Authentik administration has removed it an
 - **Map tiles** come through sms-api (`/api/public/tiles/...`, cached a week), so OpenStreetMap never sees a visitor's
   address. Address search goes through sms-api to Photon (komoot) with only the search text.
 - **Fonts and icons** are bundled; nothing is loaded from Google or other CDNs.
-- **Web Push** goes through the browser vendor's push service (Google, Mozilla, Apple); messages carry only a title and
-  a link, never member data.
+- **Web Push** goes through the browser vendor's push service (Google, Mozilla, Apple). Notifications (#63) carry a title, a
+  short text and a link: the name of the object (a Fundsache, an event, a mail subject) and persons only as first name and
+  initial ("Max M."); never health or bank data, file names of documents or the result of a clearance check. A hook recipient
+  only gets notifications about objects their own access lets them see (row-level security as that login, or the event's
+  permission for deleted objects). Each login chooses per kind whether a notification also comes as a push or an e-mail.
 - **Mail** goes through the organization's SMTP server (Verwaltung → Organisation → Mail).
 - **Authentik** (self-hosted) holds logins: e-mail, name, password hash, second factors.
 

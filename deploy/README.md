@@ -188,8 +188,8 @@ person sets a password, Authentik creates the user (internal, no approval needed
 are Authentik superusers (claim `sms.admin` from `is_superuser`).
 
 **Web Push:** VAPID keys in `.env`; subscriptions in `push_subscriptions` (each login sees only its
-own); events come from the database through `pg_notify('sms_notify', …)` (today: a newsletter waits
-for approval → its approvers), sms-api sends and deletes subscriptions the push service reports gone.
+own); events come from the database through `pg_notify('sms_notify', …)` (see Hooks and notifications below), sms-api
+sends and deletes subscriptions the push service reports gone.
 
 **Photos:** see `../docs/media-and-faces.md` (publishing rule, face recognition and S3 plans).
 
@@ -311,7 +311,7 @@ superusers, service accounts, `akadmin`, the caller, and logins outside the orga
 `platform.authentik.managed_groups` in `sms.config.yaml` marks further Authentik groups the app may fill.
 
 **Mein Konto** (migration 0032, `/konto`, `routes/account.js`): the login's own page. Notification choices per login
-(`account_preferences`: `push` master switch, `feed`; sms-api's `push.js` skips accounts that switched them off) and the newsletter opt-out
+(`account_preferences`: `push` master switch, per kind `push:<kind>` / `mail:<kind>`, see Hooks and notifications) and the newsletter opt-out
 (`mail_optouts`, per address: the login's, its persons' and households'; `app.mail_recipient_rows` skips them). Name/e-mail, password and
 second factors link to Authentik's own flows (`next=` back to `/konto`); `POST /api/account/sessions/end` signs out everywhere.
 
@@ -366,12 +366,41 @@ Event debit (#77): `GET /api/finance/event-debit/preview` and `POST /api/finance
 
 Event payments (#157, migration 0054): `event_registrations.payment_method` (`sepa|transfer|cash`, null = unknown for older ticks), `paid_on`, `payment_note`; the dialog "Zahlungen" on the event (`EventPayments.vue`, `registrations.write` or group leaders, others read only) edits rows in place or several at once; an event debit sets `sepa` and the collection date. A payment is always the full fee, deviations go into the note.
 
-**Hooks** (migration 0045, #73, Verwaltung → Benachrichtigungen, `org.admin`): table `hooks` (area, event, action mail|push, recipients = creator / actor / role keys,
-note, enabled). The trigger `app.notify_fundsache()` decides the event (`app.fundsache_hook_event(old, new)`: created, updated, claimed, archived, deleted) and only sends
-`pg_notify('sms_notify', {type: 'hook', area, event, org, id, title, created_by, by})` when an enabled hook exists; sms-api (`src/hooks.js`, called from `push.js`) loads the
-hooks, resolves the recipients (roles through their Authentik group), leaves out the actor and sends a push (`kind` 'hooks', switchable in Mein Konto) or a mail per
-recipient through the organization's mailer. `POST /api/admin/hooks/:id/test?org=` runs one hook with a made-up event (the caller counts). New area = trigger + area in
-the check constraint + `HOOK_TEXTS` in `hooks.js` + `src/utils/hooks.ts`.
+**Hooks and notifications** (migrations 0045, 0105; #73, #63; Verwaltung → Benachrichtigungen, `org.admin`). One path for everything a login
+is told about:
+1. **Something happens.** Tables announce events through `app.hook_announce(org, area, event, key, ref, title, detail, created_by, always)` →
+   `pg_notify('sms_notify', {type: 'hook', …})`, but only when `app.hook_wanted()` says someone listens (an enabled hook, or `always` for events
+   with standard recipients) and never during maintenance (`app.skip_activity`) or outside a request (imports, migrations). Older announcements
+   (`ledger_pending`, `ledger_decided`, `ledger_claim`, `feed_post`) stay; `handleNotification` in `push.js` maps them onto the catalog. New
+   self-registrations come from `notifyRegistrations` (Authentik group, every 2 minutes) as the installation-wide event `zugaenge.registered`.
+2. **The catalog** `public.hook_events` (area, event, labels, notification `title`, `gate` permission, `check_table`, `path` with `{ref}`,
+   `batch`) lists every event; the app builds the hook dialog from it, sms-api takes titles and links from it. `hooks` (recipients = creator /
+   actor / role keys, note, enabled) references it; it has no channel any more.
+3. **Who** (`dispatch` in `src/hooks.js`): first the standard recipients sms-api always tells, with their own text (approvers of a pending mail,
+   booking or claim, the claimant, feed subscribers, approvers of registrations); then the recipients of all enabled hooks of the event, each
+   only once and never the actor. A hook recipient must be allowed to see the object: while the row exists, sms-api reads it in `check_table`
+   as that login (claims with the login's roles from Authentik, row-level security decides); a deleted row or an event without a row falls back
+   to the `gate` permission (`app.can`). Several hooks naming one login = one notification with all notes. Batched events (`fotos.photos_added`,
+   `anwesenheit.recorded`) become one notification per gallery/event and minute.
+4. **How** (`deliver` in `src/push.js`): exactly one row in `notifications` per login (the bell), then push and/or mail by the login's own
+   choice for the kind (`account_preferences` `push:<kind>`, `mail:<kind>`; master switch `push`; defaults `DEFAULTS` in `push.js` =
+   `src/utils/notificationKinds.ts`: push on for all, mail on for `tasks`, `personal`, `hooks`, off for `feed`, `announcement`). Kinds: `tasks`
+   (approvals, registrations), `personal` (own claim/booking/feedback), `hooks`, `feed`, `announcement`; other kinds (the push test) only push.
+   Mails use the organization's first sender and mail server (installation-wide events: the first organization with a sender) and link to
+   `/konto`. The announcement push button and the ticket answer use the same `deliver` (kinds `announcement`, `personal`).
+
+Events (area: events): Fundsachen (created, updated, claimed, archived, deleted, owner_reported), Termine (created, updated = title/time/place/
+description, deleted; single events only, not the dates of a series), Anmeldungen (registered, cancelled, paid), Zugänge (registered,
+invitation_accepted, blocked), Rundmails (pending, approved, rejected, sent, failed), Kassenbuch (pending, approved, rejected), Auslagen
+(submitted, checked, approved, rejected, paid), Lastschriften (created, deleted), Fotos (gallery_created, photos_added, published,
+gallery_deleted), Live-Feed (posted), Feedback (created, status), Ankündigungen (created), Dokumente (uploaded, deleted, clearance), Mitglieder
+(created, updated, status, deleted), Gruppen (joined, left), Anwesenheit (recorded), Auszeichnungen (awarded). Deliberately left out: health
+data, emergency contacts, bank data and incident notes (sealed, need-to-know), signatures, photo face tags, sign-ins, configuration (roles,
+calendars, templates, hooks; the activity log covers them), bulk rows without a useful single message (fee entries, ledger bookings from
+statement imports), and time-based events (deadlines, clearance reviews) that need a scheduler. Texts never carry more than an object's name,
+a person's first name and initial, a group, a status or a sum. New event = a row in the catalog + a trigger calling `app.hook_announce()`.
+`POST /api/admin/hooks/:id/test?org=` runs one hook with a made-up event without an object (the caller counts; the gate decides) and returns
+`{ recipients, pushed, mailed }`.
 
 **Announcements** (migration 0046, #74, start page): `announcements` (title, rich text `body_html`, `links` max 5 as `[{label, url}]`, optional `event_id`, `visible_from`/`visible_until`) and
 `announcement_groups` (none = everybody). Permission `announcements.write` (in `sms.config.yaml`: Stammesführung, Führungsrunde; Administration has `all`; the beta's file is changed when it is updated;
@@ -387,9 +416,9 @@ sees health data only of their groups. Export as PDF (jsPDF + autotable), Excel 
 belong to their creator (shared = visible to everyone who may use lists). Leaders may always use lists, roles need `lists.write`.
 
 **Push for new registrations** (migration 0039, `registration_notices`): sms-api looks at the Authentik group "Pending Approval" every 2 minutes
-(`notifyRegistrations` in `src/push.js`); each new self-registration goes as a push "Neue Registrierung" (opens Zugänge → Freischaltungen) to the members of
-roles with `org.admin`/`persons.write`/`all` and to Authentik's administrators (read through the user list). The first run after the migration only
-records who is waiting. The login's own push choices (Mein Konto) apply. Logins without a member or household are marked "kein Mitglied" in Zugänge and
+(`notifyRegistrations` in `src/push.js`); each new self-registration goes as a notification "Neue Registrierung" (kind `tasks`, opens Zugänge → Freischaltungen) to the members of
+roles with `org.admin`/`persons.write`/`all` and to Authentik's administrators (read through the user list), plus the hooks for `zugaenge.registered`. The first run after the migration only
+records who is waiting. The login's own choices (Mein Konto) apply. Logins without a member or household are marked "kein Mitglied" in Zugänge and
 have a filter.
 
 **Registration prefill** (migration 0038, `event_invited_family(event)`): for a signed-in family `GET /api/public/registrations/:slug` returns `suggested`, the
@@ -422,8 +451,8 @@ through `post_likers()`), `feed_subscriptions`. Written by the new permission `f
 Stammesführung, Führungsrunde). Read by the audience only: participants (registered, or in the event's groups and
 subgroups) and their guardians (`app.in_feed_audience()`), plus writers; `my_feeds()` lists the feeds a login may read,
 so nobody else even sees that one exists. Enabling the feed (and every new registration afterwards) subscribes the
-families to push; sms-api sends `feed_post` notifications to the subscribers except the author (`handleNotification`
-in `push.js`). The photos of a post also appear in the event's gallery, which all members see.
+families to push; sms-api sends `feed_post` notifications (kind `feed`) to the subscribers except the author (`handleNotification`
+in `push.js`), plus the hooks for `feed.posted`. The photos of a post also appear in the event's gallery, which all members see.
 
 **Mein Verlauf** (`/verlauf`): every member sees their own way (and their children's): Halstücher,
 events taken part in (registration or attendance), groups, households.

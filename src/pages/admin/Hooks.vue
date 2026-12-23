@@ -5,8 +5,10 @@
     </PageTitle>
 
     <p class="text-medium-emphasis mb-4" style="max-width: 760px;">
-      Ein Hook schickt bei einem Ereignis eine Mail (über den Mailserver der Organisation) oder eine Push-Nachricht. Wer das Ereignis selbst
-      auslöst, bekommt nichts. Push beachtet die Einstellungen in „Mein Konto“.
+      Ein Hook legt fest, wer bei einem Ereignis eine Benachrichtigung bekommt. Jede Person bekommt sie genau einmal ins
+      Benachrichtigungs-Center (die Glocke), auch wenn mehrere Hooks passen. Ob sie zusätzlich als Push oder E-Mail kommt, stellt
+      jede Person selbst in „Mein Konto“ ein. Wer das Ereignis selbst auslöst, bekommt nichts, und niemand erfährt etwas über Dinge,
+      die die Person in der App nicht sehen darf.
     </p>
 
     <v-card variant="flat">
@@ -19,18 +21,8 @@
         :loading="loading"
         no-data-text="Noch keine Hooks"
       >
-        <template #[`item.area`]="{ item }">{{ areaLabel(item.area) }}</template>
-        <template #[`item.event`]="{ item }">{{ eventLabel(item.area, item.event) }}</template>
-
-        <template #[`item.action`]="{ item }">
-          <v-chip
-            :prepend-icon="HOOK_ACTIONS.find(a => a.key === item.action)?.icon"
-            size="small"
-            variant="tonal"
-          >
-            {{ actionLabel(item.action) }}
-          </v-chip>
-        </template>
+        <template #[`item.area`]="{ item }">{{ areaLabel(catalog, item.area) }}</template>
+        <template #[`item.event`]="{ item }">{{ eventLabel(catalog, item.area, item.event) }}</template>
 
         <template #[`item.recipients`]="{ item }">
           <v-chip
@@ -46,7 +38,7 @@
 
         <template #[`item.enabled`]="{ item }">
           <v-switch
-            :aria-label="`${areaLabel(item.area)} ${eventLabel(item.area, item.event)} aktiv`"
+            :aria-label="`${areaLabel(catalog, item.area)} ${eventLabel(catalog, item.area, item.event)} aktiv`"
             density="compact"
             hide-details
             :model-value="item.enabled"
@@ -88,32 +80,19 @@
           class="full"
           item-title="label"
           item-value="key"
-          :items="HOOK_AREAS"
+          :items="areas"
           label="Bereich"
-          @update:model-value="draft.event = currentArea.events[0]!.key"
+          @update:model-value="draft.event = currentArea?.events[0]?.event ?? ''"
         />
 
         <v-select
           v-model="draft.event"
           class="full"
           item-title="label"
-          item-value="key"
-          :items="currentArea.events"
+          item-value="event"
+          :items="currentArea?.events ?? []"
           label="Ereignis"
         />
-
-        <div class="full">
-          <div class="text-body-2 mb-1">Aktion</div>
-
-          <v-radio-group v-model="draft.action" hide-details inline>
-            <v-radio
-              v-for="a in HOOK_ACTIONS"
-              :key="a.key"
-              :label="a.label"
-              :value="a.key"
-            />
-          </v-radio-group>
-        </div>
 
         <div class="full">
           <div class="text-body-2 mb-1">Wer bekommt sie?</div>
@@ -143,12 +122,30 @@
           :items="roles"
           label="Mitglieder dieser Rollen"
           multiple
-        />
+        >
+          <template #item="{ props: itemProps, item }">
+            <v-list-item
+              v-bind="itemProps"
+              :subtitle="roleSeesAll(currentEvent, item.permissions) ? undefined : 'sieht nicht alles davon: bekommt es nur für Dinge, die sie sehen darf'"
+            />
+          </template>
+        </v-select>
+
+        <v-alert
+          v-if="limitedRoles.length > 0"
+          class="full"
+          density="compact"
+          type="info"
+          variant="tonal"
+        >
+          {{ limitedRoles.join(', ') }} {{ limitedRoles.length === 1 ? 'hat' : 'haben' }} nicht das Recht, alles davon zu sehen. Mitglieder
+          bekommen die Benachrichtigung nur für Dinge, die sie in der App sehen dürfen, und nicht für Gelöschtes.
+        </v-alert>
 
         <v-text-field
           v-model="draft.note"
           class="full"
-          hint="Kommt unter den Text der Mail"
+          hint="Kommt unter den Text der Benachrichtigung"
           label="Notiz (optional)"
           persistent-hint
         />
@@ -168,9 +165,10 @@
 </template>
 
 <script lang="ts" setup>
-  // Verwaltung → Benachrichtigungen (#73, org.admin): hooks send a mail or push to chosen recipients when something happens
-  // (first area: Fundsachen). The rows live in `hooks` (RLS: org.admin); sms-api runs them, "Test auslösen" asks it to run one.
-  import type { Hook } from '@/types/db'
+  // Verwaltung → Benachrichtigungen (#73, #63, org.admin): hooks say who hears about an event (the catalog public.hook_events lists all
+  // events). The rows live in `hooks` (RLS: org.admin); sms-api runs them: one notification per recipient in the notification center,
+  // push and mail as each recipient chose in Mein Konto. "Test auslösen" asks it to run one.
+  import type { Hook, HookEvent } from '@/types/db'
   import { computed, onMounted, reactive, ref } from 'vue'
   import FormDialog from '@/components/FormDialog.vue'
   import PageTitle from '@/components/PageTitle.vue'
@@ -179,7 +177,7 @@
   import { describeError, supabase } from '@/plugins/supabase'
   import { useSessionStore } from '@/stores/session'
   import { api, ApiError } from '@/utils/api'
-  import { actionLabel, areaLabel, eventLabel, hasRecipient, HOOK_ACTIONS, HOOK_AREAS, recipientLabels } from '@/utils/hooks'
+  import { areaLabel, eventLabel, groupCatalog, hasRecipient, recipientLabels, roleSeesAll, testSummary } from '@/utils/hooks'
 
   const session = useSessionStore()
   const notify = useNotify()
@@ -187,7 +185,6 @@
   const headers = [
     { title: 'Bereich', key: 'area' },
     { title: 'Ereignis', key: 'event' },
-    { title: 'Aktion', key: 'action' },
     { title: 'Empfänger*innen', key: 'recipients', sortable: false },
     { title: 'Aktiv', key: 'enabled', sortable: false },
     { title: '', key: 'menu', sortable: false, align: 'end' as const },
@@ -195,21 +192,26 @@
 
   const loading = ref(true)
   const hooks = ref<Hook[]>([])
-  const roles = ref<Array<{ key: string, name: string }>>([])
+  const roles = ref<Array<{ key: string, name: string, permissions: string[] }>>([])
+  const catalog = ref<HookEvent[]>([])
+  const areas = computed(() => groupCatalog(catalog.value))
   const roleNames = computed(() => Object.fromEntries(roles.value.map(r => [r.key, r.name])))
 
   async function load () {
     loading.value = true
-    const [h, r] = await Promise.all([
+    const [h, r, c] = await Promise.all([
       supabase.from('hooks').select('*').eq('organization_id', session.org!.id).order('area').order('created_at'),
-      supabase.from('roles').select('key, name').eq('organization_id', session.org!.id).order('sort'),
+      supabase.from('roles').select('key, name, permissions').eq('organization_id', session.org!.id).order('sort'),
+      supabase.from('hook_events').select('*').order('sort'),
     ])
     loading.value = false
-    if (h.error || r.error) {
-      notify.error(describeError((h.error ?? r.error)!))
+    if (h.error || r.error || c.error) {
+      notify.error(describeError((h.error ?? r.error ?? c.error)!))
       return
     }
-    hooks.value = h.data as Hook[]
+    catalog.value = c.data as HookEvent[]
+    const order = new Map(catalog.value.map(e => [`${e.area}|${e.event}`, e.sort]))
+    hooks.value = (h.data as Hook[]).toSorted((a, b) => (order.get(`${a.area}|${a.event}`) ?? 0) - (order.get(`${b.area}|${b.event}`) ?? 0))
     roles.value = r.data
   }
 
@@ -217,13 +219,19 @@
   const open = ref(false)
   const submitted = ref(false)
   function blank () {
+    const first = areas.value[0]
     return {
-      id: '', area: HOOK_AREAS[0]!.key, event: HOOK_AREAS[0]!.events[0]!.key, action: 'push' as Hook['action'],
+      id: '', area: first?.key ?? '', event: first?.events[0]?.event ?? '',
       to_creator: false, to_actor: false, to_roles: [] as string[], note: '',
     }
   }
   const draft = reactive(blank())
-  const currentArea = computed(() => HOOK_AREAS.find(a => a.key === draft.area) ?? HOOK_AREAS[0]!)
+  const currentArea = computed(() => areas.value.find(a => a.key === draft.area) ?? areas.value[0])
+  const currentEvent = computed(() => currentArea.value?.events.find(e => e.event === draft.event))
+  // chosen roles without the event's permission: they only hear about what they may see
+  const limitedRoles = computed(() => roles.value
+    .filter(r => draft.to_roles.includes(r.key) && !roleSeesAll(currentEvent.value, r.permissions))
+    .map(r => r.name))
 
   function add () {
     Object.assign(draft, blank())
@@ -232,7 +240,7 @@
   }
 
   function edit (h: Hook) {
-    Object.assign(draft, { id: h.id, area: h.area, event: h.event, action: h.action, to_creator: h.to_creator, to_actor: h.to_actor, to_roles: [...h.to_roles], note: h.note })
+    Object.assign(draft, { id: h.id, area: h.area, event: h.event, to_creator: h.to_creator, to_actor: h.to_actor, to_roles: [...h.to_roles], note: h.note })
     submitted.value = false
     open.value = true
   }
@@ -265,15 +273,15 @@
 
   async function test (h: Hook) {
     try {
-      const r = await api<{ recipients: number, sent: number }>(`/admin/hooks/${h.id}/test?org=${session.org!.id}`, { method: 'POST' })
-      notify.success(`Test: ${r.sent} ${h.action === 'mail' ? 'Mails' : 'Pushes'} an ${r.recipients} ${r.recipients === 1 ? 'Person' : 'Personen'} verschickt.`)
+      const r = await api<{ recipients: number, pushed: number, mailed: number }>(`/admin/hooks/${h.id}/test?org=${session.org!.id}`, { method: 'POST' })
+      notify.success(testSummary(r))
     } catch (error) {
       notify.error(error instanceof ApiError ? error.message : 'Der Test hat nicht geklappt.')
     }
   }
 
   async function remove (h: Hook) {
-    if (!(await confirm({ title: 'Hook löschen', text: `${areaLabel(h.area)}: ${eventLabel(h.area, h.event)} (${actionLabel(h.action)}) löst dann nichts mehr aus.` }))) {
+    if (!(await confirm({ title: 'Hook löschen', text: `${areaLabel(catalog.value, h.area)}: ${eventLabel(catalog.value, h.area, h.event)} löst dann nichts mehr aus.` }))) {
       return
     }
     const { error } = await supabase.from('hooks').delete().eq('id', h.id)

@@ -180,28 +180,83 @@
 
       <v-col cols="12">
         <v-card variant="flat">
-          <v-card-item subtitle="Diese Auswahl gilt für Push-Nachrichten auf allen deinen Geräten. Ob dieses Gerät Mitteilungen anzeigen darf, stellst du in den Einstellungen ein. Unter der Glocke oben rechts findest du alles trotzdem." title="Benachrichtigungen" />
+          <v-card-item subtitle="Alles landet in deinem Benachrichtigungs-Center (die Glocke oben rechts). Hier wählst du, was zusätzlich als Push auf deine Geräte oder als E-Mail an deine Adresse kommt. Ob dieses Gerät Mitteilungen anzeigen darf, stellst du in den Einstellungen ein." title="Benachrichtigungen" />
 
           <v-list lines="two">
-            <v-list-item
-              v-for="p in preferences"
-              :key="p.key"
-              :disabled="p.key !== 'push' && !prefs.push"
-              :subtitle="p.hint"
-              :title="p.title"
-            >
+            <v-list-item subtitle="Der Hauptschalter: aus = keine Push-Nachrichten, auf keinem Gerät" title="Mitteilungen aufs Handy">
               <template #prepend>
-                <v-icon :icon="p.icon" />
+                <v-icon icon="mdi-bell-outline" />
               </template>
 
               <template #append>
                 <v-switch
+                  aria-label="Mitteilungen aufs Handy"
                   color="primary"
                   density="compact"
                   hide-details
-                  :loading="saving === p.key"
-                  :model-value="prefs[p.key]"
-                  @update:model-value="v => change(p.key, !!v)"
+                  :loading="saving === 'push'"
+                  :model-value="prefs.push"
+                  @update:model-value="v => change('push', !!v)"
+                />
+              </template>
+            </v-list-item>
+          </v-list>
+
+          <v-table class="notification-kinds" density="comfortable">
+            <thead>
+              <tr>
+                <th>Art</th>
+                <th class="text-center">Push</th>
+                <th class="text-center">E-Mail</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr v-for="k in NOTIFICATION_KINDS" :key="k.key" :data-kind="k.key">
+                <td class="py-2">
+                  <div class="d-flex align-center ga-3">
+                    <v-icon class="d-none d-sm-flex" :icon="k.icon" />
+
+                    <div>
+                      <div>{{ k.title }}</div>
+                      <div class="text-body-small text-medium-emphasis">{{ k.hint }}</div>
+                    </div>
+                  </div>
+                </td>
+
+                <td v-for="channel in CHANNELS" :key="channel" class="text-center">
+                  <v-switch
+                    :aria-label="`${k.title}: ${channel === 'push' ? 'Push' : 'E-Mail'}`"
+                    class="d-inline-flex"
+                    color="primary"
+                    :data-channel="channel"
+                    density="compact"
+                    :disabled="channel === 'push' && !prefs.push"
+                    hide-details
+                    :loading="saving === preferenceKey(channel, k.key)"
+                    :model-value="channelOn(stored, channel, k.key)"
+                    @update:model-value="v => change(preferenceKey(channel, k.key), !!v)"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+
+          <v-list lines="two">
+            <v-list-item subtitle="Newsletter des Stammes an deine Adresse und die deiner Familie" title="Rundmails per E-Mail">
+              <template #prepend>
+                <v-icon icon="mdi-email-newsletter" />
+              </template>
+
+              <template #append>
+                <v-switch
+                  aria-label="Rundmails per E-Mail"
+                  color="primary"
+                  density="compact"
+                  hide-details
+                  :loading="saving === 'newsletter'"
+                  :model-value="prefs.newsletter"
+                  @update:model-value="v => change('newsletter', !!v)"
                 />
               </template>
             </v-list-item>
@@ -277,14 +332,10 @@
   import { describeError, supabase } from '@/plugins/supabase'
   import { useSessionStore } from '@/stores/session'
   import { api, apiDownload, ApiError } from '@/utils/api'
+  import { type Channel, channelOn, NOTIFICATION_KINDS, preferenceKey } from '@/utils/notificationKinds'
 
-  type Key = 'push' | 'feed' | 'hooks' | 'newsletter'
-  const preferences: Array<{ key: Key, title: string, hint: string, icon: string }> = [
-    { key: 'push', title: 'Mitteilungen aufs Handy', hint: 'Der Hauptschalter: aus = keine Push-Nachrichten, auf keinem Gerät', icon: 'mdi-bell-outline' },
-    { key: 'feed', title: 'Live-Feed von Fahrten', hint: 'Neue Beiträge und Fotos, wenn dein Kind unterwegs ist', icon: 'mdi-broadcast' },
-    { key: 'hooks', title: 'Benachrichtigungen der Verwaltung', hint: 'Push zu Ereignissen wie Fundsachen, die für dich eingerichtet sind', icon: 'mdi-bell-ring-outline' },
-    { key: 'newsletter', title: 'Rundmails per E-Mail', hint: 'Newsletter des Stammes an deine Adresse und die deiner Familie', icon: 'mdi-email-newsletter' },
-  ]
+  // notification choices (#63): the master switch 'push', the newsletter, and per kind 'push:<kind>' / 'mail:<kind>'
+  const CHANNELS: Channel[] = ['push', 'mail']
 
   const session = useSessionStore()
   // link a Google account to this login (#42); null when the installation has no Google sign-in
@@ -297,8 +348,10 @@
   const notify = useNotify()
   const roles = ref<Role[]>([])
   const myRoles = computed(() => roles.value.filter(r => session.org?.roles.includes(r.key)))
-  const prefs = reactive<Record<Key, boolean>>({ push: true, feed: true, hooks: true, newsletter: true })
-  const saving = ref<Key | ''>('')
+  const prefs = reactive({ push: true, newsletter: true })
+  // the stored per-kind choices (missing = the default)
+  const stored = ref<Record<string, boolean>>({})
+  const saving = ref('')
 
   const initials = computed(() => (session.name || session.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(s => s[0]!.toUpperCase()).join(''))
   // name/e-mail, password and second factors are Authentik's flows, run inside the app (#97)
@@ -336,7 +389,7 @@
     await logout()
   }
 
-  async function change (key: Key, enabled: boolean) {
+  async function change (key: string, enabled: boolean) {
     saving.value = key
     const { error } = key === 'newsletter'
       ? await supabase.rpc('set_newsletter', { org: session.org!.id, enabled })
@@ -346,7 +399,11 @@
       notify.error(describeError(error))
       return
     }
-    prefs[key] = enabled
+    if (key === 'push' || key === 'newsletter') {
+      prefs[key] = enabled
+    } else {
+      stored.value = { ...stored.value, [key]: enabled }
+    }
   }
 
   // the groups of the persons this login manages
@@ -368,13 +425,13 @@
         roles.value = (data ?? []) as Role[]
       })
     }
-    const [stored, newsletter] = await Promise.all([
+    const [saved, newsletter] = await Promise.all([
       supabase.from('account_preferences').select('key, enabled'),
       supabase.rpc('newsletter_enabled', { org: session.org!.id }),
     ])
-    for (const row of (stored.data ?? []) as Array<{ key: Key, enabled: boolean }>) {
-      prefs[row.key] = row.enabled
-    }
+    const rows = (saved.data ?? []) as Array<{ key: string, enabled: boolean }>
+    stored.value = Object.fromEntries(rows.filter(r => r.key.includes(':')).map(r => [r.key, r.enabled]))
+    prefs.push = rows.find(r => r.key === 'push')?.enabled !== false
     prefs.newsletter = newsletter.data !== false
   }
 

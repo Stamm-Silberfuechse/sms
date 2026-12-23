@@ -1,4 +1,4 @@
-// Hooks (#73): the administration creates hooks in Verwaltung → Benachrichtigungen, switches and tests them; others can't see them;
+// Hooks (#73, #63): the administration creates hooks in Verwaltung → Benachrichtigungen, switches and tests them; others can't see them;
 // a Fundsache event reaches sms-api (checked in the log by the person running the test). Hooks and Fundsachen are removed again.
 import { chromium } from 'playwright'
 import { accounts, apiCall, APP, check, dialog, finish, rest, restWrite, shot, signIn } from './lib.mjs'
@@ -19,7 +19,7 @@ await page.keyboard.press('Escape')
 await dialog(page).getByRole('button', { name: 'Speichern' }).click()
 await page.getByRole('cell', { name: 'angelegt', exact: true }).waitFor({ timeout: 10_000 })
 const hooks = await rest(page, `hooks?organization_id=eq.${org.id}&select=*`)
-check(hooks.length === 1 && hooks[0].event === 'created' && hooks[0].action === 'push', 'the hook is stored: Fundsachen angelegt, Push')
+check(hooks.length === 1 && hooks[0].area === 'fundsachen' && hooks[0].event === 'created' && !('action' in hooks[0]), 'the hook is stored: Fundsachen angelegt, no channel (#63)')
 check(hooks[0].to_actor && hooks[0].to_roles.includes('fuehrungsrunde'), 'with the actor and the role as recipients')
 created.push(...hooks.map(h => h.id))
 await shot(page, 'hooks')
@@ -60,7 +60,7 @@ console.log('5. Others')
   const { page: other } = await signIn(browser, accounts.parent)
   await other.goto(APP + '/konto')
   await other.getByText('Live-Feed von Fahrten').waitFor({ timeout: 15_000 })
-  check((await other.getByText('Benachrichtigungen der Verwaltung').count()) > 0, 'Mein Konto has the switch for them')
+  check((await other.getByText('Von der Verwaltung eingerichtet').count()) > 0, 'Mein Konto has the switches for them')
   await other.context().close()
 }
 
