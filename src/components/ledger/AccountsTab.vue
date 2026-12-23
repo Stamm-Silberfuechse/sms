@@ -24,6 +24,15 @@
       <template #[`item.name`]="{ item }">
         <v-icon class="mr-2" :icon="item.kind === 'bar' ? 'mdi-cash' : 'mdi-bank-outline'" size="small" />{{ item.name }}
         <v-chip v-if="!item.active" class="ml-2" size="x-small" variant="tonal">inaktiv</v-chip>
+
+        <v-chip
+          v-if="item.creditor_id"
+          class="ml-2"
+          color="primary"
+          data-test="sepa-chip"
+          size="x-small"
+          variant="tonal"
+        >Lastschriften</v-chip>
       </template>
 
       <template #[`item.kind`]="{ item }">{{ item.kind === 'bar' ? 'Barkasse' : 'Bankkonto' }}</template>
@@ -119,6 +128,56 @@
           label="Notiz"
           rows="1"
         />
+
+        <!-- the creditor data of the direct debits collected onto this account (#53; before: tab "SEPA-Einstellungen") -->
+        <template v-if="draft.kind === 'bank'">
+          <div class="form-section-title full">Lastschriften (SEPA)</div>
+
+          <v-switch
+            v-model="draft.sepa"
+            class="full"
+            color="primary"
+            data-test="sepa-switch"
+            hide-details
+            label="Lastschriften auf dieses Konto einziehen"
+          />
+
+          <template v-if="draft.sepa">
+            <v-text-field
+              v-model="draft.creditor_name"
+              class="full"
+              hint="Wie bei der Bank hinterlegt"
+              label="Zahlungsempfänger"
+              persistent-hint
+              :rules="[required]"
+            />
+
+            <v-text-field
+              v-model="draft.creditor_iban"
+              class="full"
+              label="IBAN"
+              :rules="[required, (v: string) => ibanValid(v) || 'Keine gültige IBAN']"
+            />
+
+            <v-text-field
+              v-model="draft.creditor_bic"
+              label="BIC"
+              :rules="[required, (v: string) => BIC.test(clean(v)) || 'Keine gültige BIC']"
+            />
+
+            <v-text-field
+              v-model="draft.creditor_id"
+              hint="z. B. DE98ZZZ09999999999"
+              label="Gläubiger-ID"
+              persistent-hint
+              :rules="[required, (v: string) => CREDITOR_ID.test(clean(v)) || 'Ungültig']"
+            />
+
+            <p class="full text-body-small text-medium-emphasis">
+              Sie stehen auf jeder Lastschrift-Datei, die auf dieses Konto einzieht. Die Bankdaten der Mitglieder stehen auf deren Seite unter „Bankverbindung“.
+            </p>
+          </template>
+        </template>
       </div>
     </FormDialog>
   </v-card>
@@ -126,7 +185,8 @@
 
 <script lang="ts" setup>
   import type { LedgerAccount } from '@/types/db'
-  // Accounts and cash boxes (ledger_accounts): bank or cash, opening balance on a key date, active or not.
+  // Accounts and cash boxes (ledger_accounts): bank or cash, opening balance on a key date, active or not; a bank account can carry the
+  // creditor data of the direct debits collected onto it (#53).
   import { format, parseISO } from 'date-fns'
   import { de } from 'date-fns/locale'
   import { computed, onMounted, reactive, ref } from 'vue'
@@ -134,6 +194,7 @@
   import { useNotify } from '@/composables/notify'
   import { describeError, supabase } from '@/plugins/supabase'
   import { useSessionStore } from '@/stores/session'
+  import { ibanValid } from '@/utils/fees'
   import { dateToIso, formatDate, isoToDate } from '@/utils/format'
   import { centsToInput, formatCents, parseCents } from '@/utils/money'
 
@@ -150,6 +211,9 @@
     { title: '', key: 'actions', sortable: false, align: 'end' as const },
   ]
   const required = (v: string) => !!v?.trim() || 'Bitte ausfüllen'
+  const BIC = /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/
+  const CREDITOR_ID = /^[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9+]{1,28}$/
+  const clean = (v: string) => (v ?? '').replace(/\s+/g, '').toUpperCase()
   const amount = (v: string) => parseCents(v) !== null || 'Bitte einen Betrag wie 12,50 eingeben'
 
   const items = ref<LedgerAccount[]>([])
@@ -173,7 +237,8 @@
   const showInactive = ref(false)
   const shown = computed(() => items.value.filter(a => showInactive.value || a.active))
   const open = ref(false)
-  const draft = reactive({ id: '', name: '', kind: 'bank', active: true, opening: '0,00', date: new Date() as Date | null, note: '' })
+  const blank = { sepa: false, creditor_name: '', creditor_iban: '', creditor_bic: '', creditor_id: '' }
+  const draft = reactive({ id: '', name: '', kind: 'bank', active: true, opening: '0,00', date: new Date() as Date | null, note: '', ...blank })
 
   async function load () {
     const { data } = await supabase.from('ledger_accounts').select('*').eq('organization_id', session.org!.id).order('sort').order('name')
@@ -186,8 +251,11 @@
 
   function edit (a: LedgerAccount | null) {
     Object.assign(draft, a
-      ? { id: a.id, name: a.name, kind: a.kind, active: a.active, opening: centsToInput(a.opening_cents), date: isoToDate(a.opening_date), note: a.note }
-      : { id: '', name: '', kind: 'bank', active: true, opening: '0,00', date: new Date(), note: '' })
+      ? {
+        id: a.id, name: a.name, kind: a.kind, active: a.active, opening: centsToInput(a.opening_cents), date: isoToDate(a.opening_date), note: a.note,
+        sepa: !!a.creditor_id, creditor_name: a.creditor_name, creditor_iban: a.creditor_iban, creditor_bic: a.creditor_bic, creditor_id: a.creditor_id,
+      }
+      : { id: '', name: '', kind: 'bank', active: true, opening: '0,00', date: new Date(), note: '', ...blank })
     open.value = true
   }
 
@@ -195,6 +263,9 @@
     const row = {
       organization_id: session.org!.id, name: draft.name.trim(), kind: draft.kind, active: draft.active,
       opening_cents: parseCents(draft.opening)!, opening_date: dateToIso(draft.date), note: draft.note.trim(),
+      ...(draft.kind === 'bank' && draft.sepa
+        ? { creditor_name: draft.creditor_name.trim(), creditor_iban: clean(draft.creditor_iban), creditor_bic: clean(draft.creditor_bic), creditor_id: clean(draft.creditor_id) }
+        : { creditor_name: '', creditor_iban: '', creditor_bic: '', creditor_id: '' }),
     }
     const { error } = draft.id
       ? await supabase.from('ledger_accounts').update(row).eq('id', draft.id)

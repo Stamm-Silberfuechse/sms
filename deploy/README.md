@@ -328,7 +328,10 @@ the fallback. Rotating `SETTINGS_KEY` makes stored passwords unreadable (the pag
 
 **Finanzen (Kassenwart)** (migration 0034, `/finanzen`, `fees.read`/`fees.write`): `fee_years` (amount for 12 months, Verwendungszweck),
 `fee_entries` (months 0–12 per member and year, optional own amount; "Alle ohne Eintrag übernehmen" takes the months from joining and
-leaving: left in October = 9), `fee_settings` (creditor name, IBAN, BIC, Gläubiger-ID). "Lastschrift erstellen" calls
+leaving: left in October = 9). The creditor data (name, IBAN, BIC, Gläubiger-ID) are on the bank account the money is collected onto
+(`ledger_accounts.creditor_*`, Kassenbuch → Konten, since migration 0103 / #53; `fee_settings` is unused and was copied there); a run
+stores that account (`sepa_runs.account_id`, used when it is booked), and `public.sepa_creditors(org)` lists the accounts for `fees.read`.
+"Lastschrift erstellen" calls
 `POST /api/finance/sepa` (fees.write and bank.read; data read as the user): `deploy/api/sepa/sepa_build.py` (adapted from the
 `sepa-tool` repository: IBAN/BIC/creditor checks, German transliteration, python-sepaxml 2.7 with XSD validation, pain.008.001.08
 by default) builds the XML; members without complete bank data (person_details section `bank`: account_holder, iban, bic,

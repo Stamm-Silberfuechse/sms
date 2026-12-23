@@ -134,6 +134,21 @@ export function freeDebitItems (chosen, people) {
   return { items, skipped }
 }
 
+/**
+ * The account a direct debit collects onto and its creditor data (#53): the chosen one, or the only account with creditor data.
+ * Read as the user through public.sepa_creditors (fees.read), so it is the same list the dialog shows.
+ */
+export function pickCreditor (creditors, accountId) {
+  if (creditors.length === 0) {
+    throw new HttpError(422, 'Bitte zuerst bei einem Bankkonto die Gläubigerdaten eintragen (Kassenbuch → Konten).')
+  }
+  const chosen = accountId ? creditors.find(c => c.id === accountId) : (creditors.length === 1 ? creditors[0] : null)
+  if (!chosen) {
+    throw new HttpError(400, 'Bitte das Konto wählen, auf das eingezogen wird.')
+  }
+  return { account: chosen.id, creditor: { name: chosen.creditor_name, iban: chosen.creditor_iban, bic: chosen.creditor_bic, creditor_id: chosen.creditor_id } }
+}
+
 export default async function finance (app, { db, vault, sepa = runSepa }) {
   app.get('/api/finance/bank-status', async req => {
     const org = req.query.org
@@ -197,14 +212,11 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     if (items.length === 0) {
       throw new HttpError(422, 'Es gibt niemanden, der eingezogen werden kann.')
     }
-    const settings = (await db.asUser(req.claims, tx => tx`select * from public.fee_settings where organization_id = ${org}`))[0]
-    if (!settings) {
-      throw new HttpError(422, 'Bitte zuerst die Gläubigerdaten unter Finanzen → Einstellungen eintragen.')
-    }
+    const { account, creditor } = pickCreditor(await db.asUser(req.claims, tx => tx`select * from public.sepa_creditors(${org})`), b.account)
     const reference = String(b.reference ?? '').trim() || `${event.title} ${new Date(event.starts_at).getFullYear()}`
     const seqType = b.seq_type ?? 'OOFF'
     const result = await sepa({
-      creditor: { name: settings.creditor_name, iban: settings.creditor_iban, bic: settings.creditor_bic, creditor_id: settings.creditor_id },
+      creditor,
       collection_date: b.collection_date,
       reference,
       seq_type: seqType,
@@ -227,8 +239,8 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     const xml = vault.seal(result.xml, context(org, 'sepa', runId))
     await db.asService(async tx => {
       await tx`
-        insert into public.sepa_runs (id, organization_id, event_id, collection_date, reference, seq_type, schema, count, total, xml, skipped, created_by)
-        values (${runId}, ${org}, ${event.id}, ${b.collection_date}, ${reference}, ${seqType}, ${b.schema ?? 'pain.008.001.08'},
+        insert into public.sepa_runs (id, organization_id, account_id, event_id, collection_date, reference, seq_type, schema, count, total, xml, skipped, created_by)
+        values (${runId}, ${org}, ${account}, ${event.id}, ${b.collection_date}, ${reference}, ${seqType}, ${b.schema ?? 'pain.008.001.08'},
                 ${result.count}, ${total}, ${xml}, ${tx.json(skipped)}, ${req.claims.sub})`
       await tx`
         insert into public.event_debits (organization_id, event_id, sepa_run_id, collection_date, reference, person_ids, amounts, total, created_by)
@@ -257,17 +269,15 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
       throw new HttpError(400, 'Bitte Personen mit Beträgen wählen.')
     }
     // as the user: only the persons and bank details the treasurer may read
-    const { settings, people } = await db.asUser(req.claims, async tx => ({
-      settings: (await tx`select * from public.fee_settings where organization_id = ${org}`)[0],
+    const { creditors, people } = await db.asUser(req.claims, async tx => ({
+      creditors: await tx`select * from public.sepa_creditors(${org})`,
       people: await tx`
         select p.id, p.first_name, p.last_name, d.data as bank
         from public.persons p
         left join public.person_details d on d.person_id = p.id and d.section = 'bank'
         where p.organization_id = ${org} and p.id = any (${chosen.map(i => i.person_id)}::uuid[])`,
     }))
-    if (!settings) {
-      throw new HttpError(422, 'Bitte zuerst die Gläubigerdaten unter Finanzen → Einstellungen eintragen.')
-    }
+    const { account, creditor } = pickCreditor(creditors, b.account)
     for (const p of people) {
       p.bank = p.bank ? openObject(vault, p.bank, { org, section: 'bank', row: personRow(p.id) }).values : null
     }
@@ -277,7 +287,7 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     }
     const seqType = b.seq_type ?? 'OOFF'
     const result = await sepa({
-      creditor: { name: settings.creditor_name, iban: settings.creditor_iban, bic: settings.creditor_bic, creditor_id: settings.creditor_id },
+      creditor,
       collection_date: b.collection_date,
       reference,
       seq_type: seqType,
@@ -300,8 +310,8 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     const xml = vault.seal(result.xml, context(org, 'sepa', runId))
     await db.asService(async tx => {
       await tx`
-        insert into public.sepa_runs (id, organization_id, collection_date, reference, seq_type, schema, count, total, xml, skipped, created_by)
-        values (${runId}, ${org}, ${b.collection_date}, ${reference}, ${seqType}, ${b.schema ?? 'pain.008.001.08'},
+        insert into public.sepa_runs (id, organization_id, account_id, collection_date, reference, seq_type, schema, count, total, xml, skipped, created_by)
+        values (${runId}, ${org}, ${account}, ${b.collection_date}, ${reference}, ${seqType}, ${b.schema ?? 'pain.008.001.08'},
                 ${result.count}, ${total}, ${xml}, ${tx.json(skipped)}, ${req.claims.sub})`
     }, req.claims.sub)
     await db.logEvent(org, req.claims.sub, 'sepa.create', 'fees', `Freie Lastschrift „${reference}“ erstellt: ${result.count} Einzüge, ${total.toFixed(2)} EUR`,
@@ -320,8 +330,8 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     }
     const reference = String(b.reference ?? '').trim()
     // as the user: only what they may read
-    const { settings, fee, entries } = await db.asUser(req.claims, async tx => ({
-      settings: (await tx`select * from public.fee_settings where organization_id = ${org}`)[0],
+    const { creditors, fee, entries } = await db.asUser(req.claims, async tx => ({
+      creditors: await tx`select * from public.sepa_creditors(${org})`,
       fee: (await tx`select * from public.fee_years where organization_id = ${org} and year = ${year}`)[0],
       entries: await tx`
         select e.id, e.months, e.amount, p.id as person_id, p.first_name, p.last_name, d.data as bank
@@ -334,9 +344,7 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     if (!fee) {
       throw new HttpError(404, `Für ${year} sind keine Beiträge angelegt.`)
     }
-    if (!settings) {
-      throw new HttpError(422, 'Bitte zuerst die Gläubigerdaten unter Finanzen → Einstellungen eintragen.')
-    }
+    const { account, creditor } = pickCreditor(creditors, b.account)
     for (const e of entries) {
       e.bank = e.bank ? openObject(vault, e.bank, { org, section: 'bank', row: personRow(e.person_id) }).values : null
     }
@@ -345,7 +353,7 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
       throw new HttpError(422, 'Es gibt keine offenen Beiträge.')
     }
     const result = await sepa({
-      creditor: { name: settings.creditor_name, iban: settings.creditor_iban, bic: settings.creditor_bic, creditor_id: settings.creditor_id },
+      creditor,
       collection_date: b.collection_date,
       reference: reference || fee.reference || `Mitgliedsbeitrag ${year}`,
       seq_type: b.seq_type ?? 'RCUR',
@@ -369,8 +377,8 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     const xml = vault.seal(result.xml, context(org, 'sepa', runId))
     const run = await db.asService(async tx => {
       const [r] = await tx`
-        insert into public.sepa_runs (id, organization_id, year, collection_date, reference, seq_type, schema, count, total, xml, skipped, created_by)
-        values (${runId}, ${org}, ${year}, ${b.collection_date}, ${reference || fee.reference || `Mitgliedsbeitrag ${year}`}, ${b.seq_type ?? 'RCUR'},
+        insert into public.sepa_runs (id, organization_id, account_id, year, collection_date, reference, seq_type, schema, count, total, xml, skipped, created_by)
+        values (${runId}, ${org}, ${account}, ${year}, ${b.collection_date}, ${reference || fee.reference || `Mitgliedsbeitrag ${year}`}, ${b.seq_type ?? 'RCUR'},
                 ${b.schema ?? 'pain.008.001.08'}, ${result.count}, ${total}, ${xml}, ${tx.json(skipped)}, ${req.claims.sub})
         returning id`
       await tx`update public.fee_entries set sepa_run_id = ${r.id}, collected_at = now() where id = any (${included}::uuid[])`

@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Kassenbuch übersichtlicher: acht Bereiche statt 17 Reiter. Vorlagen und Kategorien stehen unter Buchungen, Kontoauszüge unter Konten, Beitragsjahre und Lastschriften unter Beiträge, Kassensturz, Jahresabschluss und Kassenbericht unter Abschluss. Die Gläubigerdaten für Lastschriften trägst du jetzt beim Bankkonto ein (Konten → Konto bearbeiten); gibt es mehrere solche Konten, wählst du beim Erstellen einer Lastschrift eins, und beim Verbuchen ist es schon eingetragen. Vorhandene Gläubigerdaten werden beim Update zum ersten Bankkonto übernommen. (#53)
+
 - Die Einführung geht die Seitenleiste von oben nach unten durch, statt zwischen den Einträgen zu springen. (#52)
 
 - Bei eingeklappter Seitenleiste steht das Profilbild unten mittig, auf einer Linie mit den Symbolen darüber. (#51)
