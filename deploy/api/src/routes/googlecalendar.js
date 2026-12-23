@@ -4,12 +4,16 @@
 //   DELETE /api/admin/google-calendar?org=            forget the key (the copies stay in Google, they are no longer updated)
 //   POST   /api/admin/google-calendar/check           { org, google_calendar_id }: may the service account write there?
 //   POST   /api/admin/google-calendar/sync            { org }: a run now
+//   POST   /api/admin/google-calendar/import          { org, source, calendar_id, from, to, apply }: take over the events of an earlier Google
+//                                                     calendar into an SMS calendar (#58); without apply only what would come (preview)
 // The key never leaves sms-api again.
-import { GOOGLE_PLACE, syncOrganization } from '../calendar-sync.js'
+import { eventFromGoogle } from '../calendar-import.js'
+import { berlinDate, GOOGLE_PLACE, syncOrganization } from '../calendar-sync.js'
 import { HttpError, requirePermission } from '../errors.js'
-import { createGoogleCalendar, parseServiceAccount } from '../gcal.js'
+import { createGoogleCalendar, describe, parseServiceAccount } from '../gcal.js'
 
 const GOOGLE_ID = /^[\w.@#+-]{3,200}$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export default async function googleCalendar (app, { db, secrets, appUrl, sync }) {
   const allowed = (req, org) => requirePermission(db, req.claims, org, 'org.admin')
@@ -95,5 +99,55 @@ export default async function googleCalendar (app, { db, secrets, appUrl, sync }
     await client(org)
     const result = await syncOrganization({ db, secrets, org, appUrl, log: req.log })
     return { ...result, ...(await view(org)) }
+  })
+
+  app.post('/api/admin/google-calendar/import', async req => {
+    const b = req.body ?? {}
+    const org = b.org
+    await allowed(req, org)
+    await requirePermission(db, req.claims, org, 'events.write')
+    const source = String(b.source ?? '').trim()
+    if (!GOOGLE_ID.test(source)) {
+      throw new HttpError(400, 'Das ist keine Kalender-ID (z. B. abc123@group.calendar.google.com).')
+    }
+    if (!DATE.test(b.from ?? '') || !DATE.test(b.to ?? '') || b.from > b.to) {
+      throw new HttpError(400, 'Bitte einen Zeitraum angeben (von ≤ bis).')
+    }
+    const [target] = await db.asService(tx => tx`
+      select id, name, google_calendar_id from public.calendars where id = ${b.calendar_id ?? null} and organization_id = ${org}`)
+    if (!target) {
+      throw new HttpError(400, 'Bitte den Kalender im SMS wählen.')
+    }
+    if (target.google_calendar_id === source) {
+      throw new HttpError(400, 'Das ist der Google-Kalender, in den das SMS diesen Kalender kopiert. Wähle den alten Kalender.')
+    }
+    const { google, email } = await client(org)
+    let items
+    try {
+      items = await google.list(source, { from: new Date(`${b.from}T00:00:00Z`), to: new Date(Date.parse(`${b.to}T00:00:00Z`) + 2 * 864e5) })
+    } catch (error) {
+      throw new HttpError(422, describe(error, source, email))
+    }
+    const rows = items.map(g => eventFromGoogle(g, { source })).filter(Boolean).filter(r => berlinDate(r.starts_at) >= b.from && berlinDate(r.starts_at) <= b.to)
+    const known = new Set((await db.asService(tx => tx`
+      select external_ref from public.events where organization_id = ${org} and external_ref = any (${rows.map(r => r.external_ref)})`)).map(r => r.external_ref))
+    const fresh = rows.filter(r => !known.has(r.external_ref)).toSorted((x, y) => x.starts_at.localeCompare(y.starts_at))
+    const skipped = items.length - rows.length
+    if (!b.apply) {
+      return { found: items.length, new: fresh.length, existing: rows.length - fresh.length, skipped, sample: fresh.slice(0, 8).map(r => ({ title: r.title, starts_at: r.starts_at, all_day: r.all_day })) }
+    }
+    let created = 0
+    // as the user: the database checks the right to write events; in chunks, so a large calendar does not become one huge statement
+    for (let i = 0; i < fresh.length; i += 200) {
+      const chunk = fresh.slice(i, i + 200).map(r => ({ ...r, organization_id: org, calendar_id: target.id }))
+      const inserted = await db.asUser(req.claims, tx => tx`
+        insert into public.events ${tx(chunk, 'organization_id', 'calendar_id', 'external_ref', 'title', 'description', 'location', 'starts_at', 'ends_at', 'all_day')}
+        on conflict (organization_id, external_ref) do nothing returning id`)
+      created += inserted.length
+    }
+    await db.logEvent(org, req.claims.sub, 'import', 'events', `Google-Kalender übernommen: ${created} Termine nach „${target.name}“`,
+      { source, created, existing: rows.length - fresh.length, skipped, from: b.from, to: b.to })
+    req.log.info({ org, by: req.claims.sub, created }, 'google calendar imported')
+    return { created, existing: rows.length - fresh.length, skipped }
   })
 }

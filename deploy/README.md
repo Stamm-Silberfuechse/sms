@@ -199,7 +199,9 @@ An organization uploads a Google service account key (Verwaltung → Organisatio
 service account, "Änderungen an Terminen vornehmen") and `google_details` (place, description, groups, links; off = title and time only).
 Triggers on events, event_groups and calendars send `pg_notify('sms_calendar_sync', org)`; sms-api runs 5 s later and every 15 minutes:
 insert, update (by a hash of what was sent), move, remove (`google_calendar_links`, no foreign key so deleted events still go), status per
-calendar in `google_calendar_status`. Events that ended more than 60 days ago are left alone. No Google library: JWT (RS256) → token →
+calendar in `google_calendar_status`. Past events are copied too; unlinking a calendar only forgets the links (the copies stay). Import of
+earlier Google calendars (#58, `api/src/calendar-import.js`, `POST /api/admin/google-calendar/import`, preview without `apply`): singleEvents,
+`external_ref` `gcal:<hash of the calendar>:<event id>`, inserted as the user (events.write), the SMS's own copies are skipped. No Google library: JWT (RS256) → token →
 Calendar REST v3; `GOOGLE_TOKEN_URL` / `GOOGLE_CALENDAR_API` override the endpoints. `provision` keeps a Google id set in the app.
 
 **Event registration** (migration 0013): a calendar allows it (`calendars.registration_enabled`, in the
