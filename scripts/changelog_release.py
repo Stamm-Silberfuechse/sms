@@ -6,6 +6,9 @@
     changelog_release.py --release VERSION DATE    `Unveröffentlicht` becomes `## VERSION – DATE`, a new empty one is added above
     changelog_release.py --notes VERSION           prints the body of that section (release notes)
 
+A section heading may end in a short title: `## 2026.12.23+7 – 23.12.2026 · Google Kalender`. A title written on the coming
+section (`## Unveröffentlicht · Google Kalender`) is carried over into the version's heading by --release.
+
 Stdlib only. The file is CHANGELOG.md at the repository root (or the path in the environment variable CHANGELOG).
 """
 
@@ -15,6 +18,7 @@ import sys
 from pathlib import Path
 
 UNRELEASED = '## Unveröffentlicht'
+TITLE = ' · '
 PATH = Path(os.environ.get('CHANGELOG') or Path(__file__).resolve().parent.parent / 'CHANGELOG.md')
 
 
@@ -28,10 +32,13 @@ def has_item(body):
     return re.search(r'(?m)^\s*[-*] \S', body) is not None
 
 
+def is_unreleased(heading):
+    return heading.strip().split(TITLE, 1)[0] == UNRELEASED
+
+
 def find(text, version):
-    wanted = UNRELEASED if version == 'unreleased' else None
     for heading, body in sections(text):
-        if heading.strip() == wanted or (wanted is None and heading.startswith(f'## {version} – ')):
+        if is_unreleased(heading) if version == 'unreleased' else heading.startswith(f'## {version} – '):
             return heading, body
     return None
 
@@ -42,7 +49,9 @@ def release(text, version, date):
         raise SystemExit('CHANGELOG.md: unter „Unveröffentlicht“ fehlt ein Eintrag')
     if find(text, version):
         raise SystemExit(f'CHANGELOG.md: Version {version} gibt es schon')
-    return text.replace(found[0], f'{UNRELEASED}\n\n{"## " + version + " – " + date}', 1)
+    head = found[0].strip()
+    title = head[head.index(TITLE) :] if TITLE in head else ''
+    return text.replace(found[0], f'{UNRELEASED}\n\n## {version} – {date}{title}', 1)
 
 
 def main(argv):
