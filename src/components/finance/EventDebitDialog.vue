@@ -25,6 +25,8 @@
       </p>
 
       <div class="form-grid">
+        <CreditorAccountField v-model="account" />
+
         <v-date-input
           v-model="draft.date"
           hint="Ein Bankarbeitstag, ein paar Tage im Voraus"
@@ -82,6 +84,7 @@
   import type { Event } from '@/types/db'
   import { format } from 'date-fns'
   import { reactive, ref } from 'vue'
+  import CreditorAccountField from '@/components/finance/CreditorAccountField.vue'
   import FormDialog from '@/components/FormDialog.vue'
   import { useNotify } from '@/composables/notify'
   import { useSessionStore } from '@/stores/session'
@@ -106,6 +109,7 @@
   const preview = ref<Preview | null>(null)
   const result = ref<{ id: string, count: number, total: number, skipped: Array<{ name: string, reason: string }> } | null>(null)
   const draft = reactive({ date: null as Date | null, reference: '' })
+  const account = ref<string | null>(null)
 
   async function reset () {
     result.value = null
@@ -126,7 +130,7 @@
     try {
       result.value = await api('/finance/event-debit', {
         method: 'POST',
-        body: JSON.stringify({ org: session.org!.id, event: props.event.id, collection_date: format(draft.date!, 'yyyy-MM-dd'), reference: draft.reference.trim() }),
+        body: JSON.stringify({ org: session.org!.id, account: account.value, event: props.event.id, collection_date: format(draft.date!, 'yyyy-MM-dd'), reference: draft.reference.trim() }),
       })
       emit('done')
     } catch (error) {

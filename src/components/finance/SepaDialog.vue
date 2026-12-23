@@ -15,6 +15,8 @@
       </p>
 
       <div class="form-grid">
+        <CreditorAccountField v-model="account" />
+
         <v-date-input
           v-model="draft.date"
           hint="Ein Bankarbeitstag, ein paar Tage im Voraus"
@@ -68,6 +70,7 @@
   import type { FeeRow, FeeYear } from '@/utils/fees'
   import { format } from 'date-fns'
   import { computed, reactive, ref } from 'vue'
+  import CreditorAccountField from '@/components/finance/CreditorAccountField.vue'
   import FormDialog from '@/components/FormDialog.vue'
   import { useNotify } from '@/composables/notify'
   import { useSessionStore } from '@/stores/session'
@@ -87,6 +90,7 @@
   const session = useSessionStore()
   const notify = useNotify()
   const draft = reactive({ date: null as Date | null, reference: '', seqType: 'RCUR', schema: 'pain.008.001.08' })
+  const account = ref<string | null>(null)
   const result = ref<{ id: string, count: number, total: number, skipped: Array<{ entry_id: string, name: string, reason: string }> } | null>(null)
 
   const ready = computed(() => props.entries.filter(r => !r.problem))
@@ -105,7 +109,7 @@
       result.value = await api('/finance/sepa', {
         method: 'POST',
         body: JSON.stringify({
-          org: session.org!.id, year: props.feeYear!.year, collection_date: format(draft.date!, 'yyyy-MM-dd'),
+          org: session.org!.id, account: account.value, year: props.feeYear!.year, collection_date: format(draft.date!, 'yyyy-MM-dd'),
           reference: draft.reference.trim(), seq_type: draft.seqType, schema: draft.schema,
           entry_ids: ready.value.map(r => r.entry!.id),
         }),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { eventDebitItems, freeDebitItems } from '../src/routes/finance.js'
+import { eventDebitItems, freeDebitItems, pickCreditor } from '../src/routes/finance.js'
 
 const bank = { iban: 'DE89370400440532013000', mandate_ref: 'M-1', mandate_date: '2024-01-01', account_holder: 'Anna Beispiel' }
 const reg = (id, extra = {}) => ({ id, person_id: `p-${id}`, first_name: 'Ida', last_name: id, paid: false, bank, ...extra })
@@ -39,4 +39,14 @@ test('free debit: chosen persons with a usable mandate and an amount are debited
   ], people)
   assert.deepEqual(items.map(i => [i.person_id, i.amount]), [['a', 12.5]])
   assert.deepEqual(skipped.map(s => [s.person_id, s.reason]), [['b', 'keine IBAN'], ['c', 'kein Betrag']])
+})
+
+test('a direct debit collects onto the chosen account, or the only one with creditor data (#53)', () => {
+  const a = { id: 'a', creditor_name: 'Stamm A', creditor_iban: 'DE89370400440532013000', creditor_bic: 'COBADEFFXXX', creditor_id: 'DE98ZZZ09999999999' }
+  const b = { ...a, id: 'b', creditor_name: 'Stamm B' }
+  assert.deepEqual(pickCreditor([a], undefined), { account: 'a', creditor: { name: 'Stamm A', iban: a.creditor_iban, bic: a.creditor_bic, creditor_id: a.creditor_id } })
+  assert.equal(pickCreditor([a, b], 'b').creditor.name, 'Stamm B')
+  assert.throws(() => pickCreditor([a, b], undefined), /Konto wählen/)
+  assert.throws(() => pickCreditor([a, b], 'c'), /Konto wählen/)
+  assert.throws(() => pickCreditor([], 'a'), /Kassenbuch → Konten/)
 })

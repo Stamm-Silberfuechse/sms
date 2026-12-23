@@ -581,6 +581,11 @@ export interface LedgerAccount {
   active: boolean
   note: string
   sort: number
+  /** creditor data of the direct debits collected onto this bank account, all empty when it collects none (#53) */
+  creditor_name: string
+  creditor_iban: string
+  creditor_bic: string
+  creditor_id: string
 }
 
 export interface LedgerCategory {

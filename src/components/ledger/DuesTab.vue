@@ -159,7 +159,7 @@
   import { assignedByEntry, candidateEntries, type Due, type IncomeEntry, METHOD_LABEL } from '@/utils/ledgerDues'
   import { formatCents } from '@/utils/money'
 
-  interface Run { id: string, reference: string, total: number | string, count: number, collection_date: string }
+  interface Run { id: string, reference: string, total: number | string, count: number, collection_date: string, account_id: string | null }
 
   const session = useSessionStore()
   const notify = useNotify()
@@ -197,7 +197,7 @@
     const [d, all, r, e, a, c] = await Promise.all([
       supabase.rpc('ledger_dues', { org, y: year.value }),
       supabase.rpc('ledger_dues', { org }),
-      supabase.from('sepa_runs').select('id, reference, total, count, collection_date').eq('organization_id', org).is('ledger_entry_id', null).is('cancelled_at', null).order('collection_date', { ascending: false }),
+      supabase.from('sepa_runs').select('id, reference, total, count, collection_date, account_id').eq('organization_id', org).is('ledger_entry_id', null).is('cancelled_at', null).order('collection_date', { ascending: false }),
       supabase.from('ledger_entries').select('id, text, amount_cents, entry_date').eq('organization_id', org).eq('status', 'booked').eq('direction', 'in').eq('kind', 'entry').order('entry_date', { ascending: false }).limit(500),
       supabase.from('ledger_accounts').select('*').eq('organization_id', org).eq('active', true).order('name'),
       supabase.from('ledger_categories').select('*').eq('organization_id', org).eq('active', true).order('name'),
@@ -252,7 +252,7 @@
 
   function startRun (r: Run) {
     run.value = r
-    Object.assign(runDraft, { account_id: accounts.value.length === 1 ? accounts.value[0]!.id : '', category_id: '', date: isoToDate(r.collection_date) })
+    Object.assign(runDraft, { account_id: r.account_id ?? (accounts.value.length === 1 ? accounts.value[0]!.id : ''), category_id: '', date: isoToDate(r.collection_date) })
     booking.value = true
   }
 

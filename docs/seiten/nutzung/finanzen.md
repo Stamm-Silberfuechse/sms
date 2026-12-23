@@ -3,6 +3,10 @@
 Das **Kassenbuch** ist für die Kasse und die Kassenprüfung. Welche Teile du siehst, hängt von deinen Rechten ab
 (`ledger.read`, `ledger.write`, `ledger.approve`, `fees.write`).
 
+Es ist in acht Bereiche geteilt: **Offene Punkte**, **Buchungen** (mit Vorlagen und Kategorien), **Konten** (mit Kontoauszügen),
+**Aktionen & Fahrten**, **Erstattungen**, **Beiträge** (Beiträge & Gebühren, Beitragsjahre, Lastschriften), **Haushaltsplan** und
+**Abschluss** (Kassensturz, Jahresabschluss, Kassenbericht).
+
 ## Buchungen und Belege
 
 - Einnahmen und Ausgaben mit Konto, Kategorie und **Beleg** (Foto oder PDF).
@@ -17,7 +21,8 @@ Unter **Auslagen** reichen Mitglieder ihre Ausgaben mit Beleg und Bankverbindung
 
 ## Beiträge und Lastschrift
 
-- **Beitragsjahre** mit Monaten je Mitglied; offene Beiträge und Teilnahmegebühren stehen unter **Offene Posten**.
-- **SEPA-Lastschrift** (pain.008) für Beiträge, für Termine oder frei zusammengestellt. Die Gläubiger-Angaben stehen in den
-  Einstellungen der Kasse, die Mandate bei den Mitgliedern im Abschnitt **Bankverbindung**.
+- **Beitragsjahre** mit Monaten je Mitglied; offene Beiträge und Teilnahmegebühren stehen unter **Beiträge → Beiträge & Gebühren**.
+- **SEPA-Lastschrift** (pain.008) für Beiträge, für Termine oder frei zusammengestellt. Die Gläubiger-Angaben stehen beim
+  Bankkonto, auf das eingezogen wird (**Konten** → Konto bearbeiten → Lastschriften), die Mandate bei den Mitgliedern im Abschnitt
+  **Bankverbindung**. Gibt es mehrere solche Konten, wählst du beim Erstellen eins; beim Verbuchen ist es schon eingetragen.
 - Ein Lauf, der noch nicht gebucht ist, lässt sich innerhalb von 7 Tagen löschen, danach nur noch **stornieren** (mit Grund).

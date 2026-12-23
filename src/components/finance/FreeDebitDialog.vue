@@ -23,6 +23,8 @@
       <p class="text-body-medium mb-4">Zieht einen Betrag von frei gewählten Mitgliedern ein, unabhängig von Beiträgen und Terminen.</p>
 
       <div class="form-grid">
+        <CreditorAccountField v-model="account" />
+
         <v-date-input
           v-model="draft.date"
           hint="Ein Bankarbeitstag, ein paar Tage im Voraus"
@@ -112,6 +114,7 @@
   // server (sms-api) and offered for download. It shows up under Lastschriften and can be taken back there.
   import { format } from 'date-fns'
   import { computed, reactive, ref } from 'vue'
+  import CreditorAccountField from '@/components/finance/CreditorAccountField.vue'
   import FormDialog from '@/components/FormDialog.vue'
   import { useNotify } from '@/composables/notify'
   import { describeError, supabase } from '@/plugins/supabase'
@@ -132,6 +135,7 @@
   const chosen = ref<string[]>([])
   const amounts = reactive<Record<string, string>>({})
   const draft = reactive({ date: null as Date | null, reference: '', seqType: 'OOFF', amount: '' })
+  const account = ref<string | null>(null)
   const result = ref<{ id: string, count: number, total: number, skipped: Array<{ name: string, reason: string }> } | null>(null)
 
   const parse = (v: string | undefined) => Number((v ?? '').replace(',', '.')) || 0
@@ -178,7 +182,7 @@
       result.value = await api('/finance/free-debit', {
         method: 'POST',
         body: JSON.stringify({
-          org: session.org!.id, collection_date: format(draft.date!, 'yyyy-MM-dd'), reference: draft.reference.trim(), seq_type: draft.seqType, items,
+          org: session.org!.id, account: account.value, collection_date: format(draft.date!, 'yyyy-MM-dd'), reference: draft.reference.trim(), seq_type: draft.seqType, items,
         }),
       })
       emit('done')

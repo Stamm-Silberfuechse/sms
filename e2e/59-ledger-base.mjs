@@ -17,6 +17,8 @@ await page.locator('tr', { hasText: 'E2E Girokonto' }).waitFor()
 const [acc] = await rest(page, 'ledger_accounts?name=eq.E2E%20Girokonto&select=kind,opening_cents')
 check(acc?.opening_cents === 123_456 && acc.kind === 'bank', 'the account is stored with its balance in cents', JSON.stringify(acc))
 
+// categories are a page of the area Buchungen (#53)
+await page.locator('[data-test=ledger-areas]').getByRole('tab', { name: 'Buchungen' }).click()
 await page.getByRole('tab', { name: 'Kategorien' }).click()
 await page.getByRole('button', { name: 'Kategorie anlegen' }).click()
 d = dialog(page)
