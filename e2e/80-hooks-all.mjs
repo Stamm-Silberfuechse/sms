@@ -29,9 +29,19 @@ console.log('1. The dialog offers every area and no channel')
   await d.locator('.v-select').first().click()
   const options = admin.locator('.v-overlay--active .v-list-item')
   await options.first().waitFor()
-  const labels = await options.allInnerTexts()
+  // the menu draws only the items in view (virtual scroll): read it while scrolling through
+  const labels = new Set(await options.allInnerTexts())
+  for (let i = 0; i < 10; i++) {
+    await admin.locator('.v-overlay--active .v-list').evaluate(el => {
+      el.scrollTop += 200
+    })
+    await admin.waitForTimeout(150)
+    for (const l of await options.allInnerTexts()) {
+      labels.add(l)
+    }
+  }
   for (const area of ['Fundsachen', 'Termine', 'Anmeldungen zu Terminen', 'Zugänge', 'Rundmails', 'Kassenbuch', 'Auslagen', 'Fotos', 'Mitglieder', 'Dokumente']) {
-    check(labels.some(l => l.includes(area)), `area "${area}" can be chosen`)
+    check([...labels].some(l => l.includes(area)), `area "${area}" can be chosen`)
   }
   await admin.keyboard.press('Escape')
   await admin.keyboard.press('Escape')
