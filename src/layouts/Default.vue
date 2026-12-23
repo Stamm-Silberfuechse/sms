@@ -114,7 +114,7 @@
 
         <v-divider />
 
-        <v-list-item class="py-2" lines="two">
+        <v-list-item class="py-2 user-item" lines="two">
           <template #prepend>
             <v-avatar color="primary" size="36" variant="tonal">
               <span class="text-body-medium font-weight-medium">{{ initials }}</span>
@@ -374,6 +374,11 @@
 .title-link:visited {
   text-decoration: none;
   color: rgb(var(--v-theme-on-surface));
+}
+
+/* the avatar (36 px) on the line of the nav icons: their centre is 28 px from the edge, the middle of the collapsed bar (#51) */
+.v-navigation-drawer .user-item.v-list-item {
+  padding-inline-start: 10px;
 }
 
 .key-hint {
