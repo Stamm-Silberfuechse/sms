@@ -272,11 +272,13 @@
         </v-tabs-window-item>
 
         <v-tabs-window-item value="calendars">
+          <GoogleCalendar ref="googleCard" />
+
           <v-list lines="two">
             <v-list-item
               v-for="c in organization.calendars"
               :key="c.id"
-              :subtitle="[c.description, c.visibility === 'groups' ? `Nur für: ${c.group_ids.map(id => organization.groupById.get(id)?.name).filter(Boolean).join(', ') || 'niemanden'}` : (c.group_ids.length > 0 ? `Gruppen: ${c.group_ids.map(id => organization.groupById.get(id)?.name).filter(Boolean).join(', ')}` : ''), c.registration_enabled ? 'Anmeldungen möglich' : '', c.in_chronik ? 'In der Chronik' : '', c.on_website ? 'Auf der Website' : ''].filter(Boolean).join(' · ')"
+              :subtitle="[c.description, c.visibility === 'groups' ? `Nur für: ${c.group_ids.map(id => organization.groupById.get(id)?.name).filter(Boolean).join(', ') || 'niemanden'}` : (c.group_ids.length > 0 ? `Gruppen: ${c.group_ids.map(id => organization.groupById.get(id)?.name).filter(Boolean).join(', ')}` : ''), c.registration_enabled ? 'Anmeldungen möglich' : '', c.in_chronik ? 'In der Chronik' : '', c.on_website ? 'Auf der Website' : '', c.google_calendar_id ? 'Kopie in Google' : ''].filter(Boolean).join(' · ')"
               :title="c.name"
             >
               <template #append>
@@ -496,6 +498,38 @@
           label="Termine auf der Website"
           persistent-hint
         />
+
+        <!-- one-way copy into Google Calendar (#8) -->
+        <div class="form-section-title full">Google Kalender</div>
+
+        <v-text-field
+          v-model="dialog.data.google_calendar_id"
+          class="full"
+          data-test="google-calendar-id"
+          hint="In Google: Einstellungen des Kalenders → „Kalender integrieren“ → Kalender-ID. Leer: keine Kopie."
+          label="Google-Kalender-ID"
+          persistent-hint
+          :rules="[(v: string) => !v?.trim() || /^[\w.@#+-]{3,200}$/.test(v.trim()) || 'Keine gültige Kalender-ID']"
+        >
+          <template v-if="dialog.data.google_calendar_id?.trim()" #append-inner>
+            <v-btn
+              data-test="google-calendar-check"
+              :loading="checking"
+              size="small"
+              variant="text"
+              @click="checkGoogle(dialog.data.google_calendar_id)"
+            >Prüfen</v-btn>
+          </template>
+        </v-text-field>
+
+        <v-switch
+          v-if="dialog.data.google_calendar_id?.trim()"
+          v-model="dialog.data.google_details"
+          class="full"
+          hint="Aus: In Google stehen nur Titel und Zeit. An: auch Ort, Beschreibung, Gruppen und der Link zur Anmeldung. Teilnehmende nie."
+          label="Ort und Beschreibung mitschicken"
+          persistent-hint
+        />
       </div>
 
       <div v-else-if="dialog.kind === 'color'" class="form-grid">
@@ -552,6 +586,7 @@
   import { computed, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import FileTagsTab from '@/components/admin/FileTagsTab.vue'
+  import GoogleCalendar from '@/components/admin/GoogleCalendar.vue'
   import MailSettings from '@/components/admin/MailSettings.vue'
   import PermissionMatrix from '@/components/admin/PermissionMatrix.vue'
   import StorageTarget from '@/components/admin/StorageTarget.vue'
@@ -567,6 +602,7 @@
   import { describeError, supabase } from '@/plugins/supabase'
   import { useOrganizationStore } from '@/stores/organization'
   import { useSessionStore } from '@/stores/session'
+  import { api, ApiError } from '@/utils/api'
   import { darkVariant, isHex, paletteKey, themeColor } from '@/utils/colors'
   import { toKey } from '@/utils/keys'
   import { centsToInput, parseCents } from '@/utils/money'
@@ -678,7 +714,26 @@
   }
   function editCalendar (c: Calendar | null) {
     return openDialog('calendar', c ? 'Kalender bearbeiten' : 'Neuer Kalender',
-                      c ? { name: c.name, color: c.color, description: c.description, registration_enabled: c.registration_enabled, in_chronik: c.in_chronik, on_website: c.on_website, visibility: c.visibility, group_ids: [...c.group_ids] } : { name: '', color: null, description: '', registration_enabled: false, in_chronik: true, on_website: false, visibility: 'all', group_ids: [] }, c)
+                      c ? { name: c.name, color: c.color, description: c.description, registration_enabled: c.registration_enabled, in_chronik: c.in_chronik, on_website: c.on_website, visibility: c.visibility, group_ids: [...c.group_ids], google_calendar_id: c.google_calendar_id ?? '', google_details: c.google_details } : { name: '', color: null, description: '', registration_enabled: false, in_chronik: true, on_website: false, visibility: 'all', group_ids: [], google_calendar_id: '', google_details: true }, c)
+  }
+
+  // may the service account write into this Google calendar? (#8)
+  const checking = ref(false)
+  const googleCard = ref<{ load: () => Promise<void> } | null>(null)
+  async function checkGoogle (id: string) {
+    checking.value = true
+    try {
+      const r = await api<{ ok: boolean, name?: string, error?: string }>('/admin/google-calendar/check', { method: 'POST', body: JSON.stringify({ org: orgId.value, google_calendar_id: id.trim() }) })
+      if (r.ok) {
+        notify.success(r.name ? `Zugriff auf „${r.name}“ klappt` : 'Zugriff klappt')
+      } else {
+        notify.error(r.error ?? 'Kein Zugriff')
+      }
+    } catch (error) {
+      notify.error(error instanceof ApiError ? error.message : 'Das hat nicht geklappt.')
+    } finally {
+      checking.value = false
+    }
   }
 
   function editTrack (t: AwardTrack | null) {
@@ -817,7 +872,10 @@
         break
       }
       case 'calendar': {
-        const fields = { name: d.name.trim(), color: d.color ?? null, description: d.description ?? '', registration_enabled: d.registration_enabled, in_chronik: d.in_chronik, on_website: d.on_website, visibility: d.visibility }
+        const fields = {
+          name: d.name.trim(), color: d.color ?? null, description: d.description ?? '', registration_enabled: d.registration_enabled, in_chronik: d.in_chronik, on_website: d.on_website, visibility: d.visibility,
+          google_calendar_id: (d.google_calendar_id ?? '').trim() || null, google_details: d.google_details,
+        }
         res = dialog.isNew
           ? await supabase.from('calendars').insert({
             organization_id: orgId.value, key: toKey(d.name, new Set(organization.calendars.map(c => c.key))),
@@ -841,6 +899,9 @@
     notify.success('Gespeichert')
     await refresh()
     await load()
+    if (dialog.kind === 'calendar') {
+      void googleCard.value?.load()
+    }
     return true
   }
 

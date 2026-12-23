@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import { supabase } from '@/plugins/supabase'
 import { type PaletteColor, themeColor } from '@/utils/colors'
 
-export interface Calendar { id: string, key: string, name: string, description: string, sort: number, registration_enabled: boolean, in_chronik: boolean, on_website: boolean, visibility: 'all' | 'groups', group_ids: string[], color: string | null }
+export interface Calendar { id: string, key: string, name: string, description: string, sort: number, registration_enabled: boolean, in_chronik: boolean, on_website: boolean, visibility: 'all' | 'groups', group_ids: string[], color: string | null, google_calendar_id: string | null, google_details: boolean }
 
 export interface GroupNode extends Group {
   children: GroupNode[]
@@ -116,7 +116,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     const [k, f, c, t, s] = await Promise.all([
       supabase.from('group_kinds').select('*').eq('organization_id', id).order('sort'),
       supabase.from('field_definitions').select('*').eq('organization_id', id),
-      supabase.from('calendars').select('id, key, name, description, sort, registration_enabled, in_chronik, on_website, visibility, color, calendar_groups(group_id)').eq('organization_id', id).order('sort'),
+      supabase.from('calendars').select('id, key, name, description, sort, registration_enabled, in_chronik, on_website, visibility, color, google_calendar_id, google_details, calendar_groups(group_id)').eq('organization_id', id).order('sort'),
       supabase.from('award_tracks').select('*').eq('organization_id', id).order('sort'),
       supabase.from('award_stages').select('*').eq('organization_id', id).order('sort'),
       loadGroups(),

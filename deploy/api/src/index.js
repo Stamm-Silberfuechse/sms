@@ -21,6 +21,7 @@
 import Fastify from 'fastify'
 import { createVerifier } from './auth.js'
 import { createAuthentik } from './authentik.js'
+import { createCalendarSync } from './calendar-sync.js'
 import { createDb } from './db.js'
 import { HttpError } from './errors.js'
 import { createFlows } from './flows.js'
@@ -35,6 +36,7 @@ import documents from './routes/documents.js'
 import finance from './routes/finance.js'
 import flowRoutes from './routes/flows.js'
 import geo from './routes/geo.js'
+import googleCalendar from './routes/googlecalendar.js'
 import hooks from './routes/hooks.js'
 import ledgerExport from './routes/ledger-export.js'
 import ledgerReport from './routes/ledger-report.js'
@@ -162,6 +164,9 @@ await app.register(flowRoutes, { authentik, flows })
 await app.register(admin, { db, mailers, authentik, accessGroup: env.AUTHENTIK_ACCESS_GROUP ?? '', pendingGroupName, storageUrl, serviceKey, storageBackend })
 await app.register(storageRoutes, { db, target: storageTarget, enabled: gatewayEnabled })
 await app.register(mailSettings, { db, mailers, secrets, fallback: fallbackMail })
+// the copy of the calendars into Google Calendar (#8)
+const calendarSync = createCalendarSync({ db, secrets, appUrl: publicUrl, log: app.log })
+await app.register(googleCalendar, { db, secrets, appUrl: publicUrl, sync: calendarSync })
 await app.register(finance, { db, vault })
 await app.register(announcements, { db, push })
 await app.register(tickets, { db, push })
@@ -188,6 +193,7 @@ if (gatewayEnabled) {
   setInterval(keepServing, 60_000).unref()
 }
 await listenForNotifications({ db, push, authentik, mailers, publicUrl, log: app.log })
+await calendarSync.start()
 if (!vault.configured) {
   app.log.error('DATA_KEY is missing: health and bank data can be neither read nor stored')
 }

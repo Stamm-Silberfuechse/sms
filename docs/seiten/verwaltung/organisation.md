@@ -13,3 +13,27 @@ Unter **Verwaltung → Organisation** stellst du ein, was deine Organisation aus
 
 Vieles davon kommt beim Einrichten aus der [Konfigurationsdatei](../betrieb/konfiguration.md); was du in der App ergänzt,
 bleibt beim erneuten `provision` erhalten.
+
+## Google Kalender
+
+Das SMS kann die Termine eines Kalenders in einen **Google-Kalender kopieren**, den du dann teilen kannst (Link, Abo, öffentlich).
+Gepflegt wird nur im SMS: Was jemand direkt in Google ändert, überschreibt der nächste Abgleich. Abgeglichen wird wenige Sekunden nach
+jeder Änderung und zusätzlich alle 15 Minuten.
+
+Einrichten (einmal je Organisation):
+
+1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt wählen oder anlegen und unter „APIs & Dienste“ die
+   **Google Calendar API** aktivieren.
+2. Unter „IAM & Verwaltung“ → „Dienstkonten“ ein **Dienstkonto** anlegen (Rollen braucht es keine), dort unter „Schlüssel“ einen
+   neuen **JSON-Schlüssel** erstellen und die Datei herunterladen.
+3. Im SMS unter **Verwaltung → Organisation → Kalender** bei „Google Kalender“ den Schlüssel hochladen. Das SMS speichert ihn
+   verschlüsselt und zeigt danach nur noch die Adresse des Dienstkontos.
+4. In Google Kalender jeden Kalender, der befüllt werden soll, mit dieser Adresse teilen: „Für bestimmte Personen freigeben“ →
+   Berechtigung **„Änderungen an Terminen vornehmen“**.
+5. Die **Kalender-ID** (Einstellungen des Kalenders → „Kalender integrieren“, z. B. `…@group.calendar.google.com`) im SMS beim
+   passenden Kalender eintragen, mit „Prüfen“ testen und speichern.
+
+Was in Google steht: Titel und Zeit, und solange „Ort und Beschreibung mitschicken“ an ist, auch Ort, Beschreibung, Gruppen, der Link
+zur Anmeldung und ein Link zum Termin im SMS. Teilnehmende und andere Angaben zu Personen gehen nie mit. Termine, die länger als zwei
+Monate vorbei sind, bleiben in Google, wie sie sind. Wird ein Termin gelöscht, ausgeblendet oder in einen anderen Kalender verschoben,
+verschwindet oder wandert auch die Kopie. „Trennen“ löscht den Schlüssel; die Termine bleiben dann in Google stehen.

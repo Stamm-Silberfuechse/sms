@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Google Kalender: Die Termine eines Kalenders lassen sich in einen Google-Kalender kopieren, den du teilen kannst (Verwaltung → Organisation → Kalender). Ein Google-Dienstkonto schreibt sie dort hinein; gepflegt wird nur im SMS, Änderungen kommen nach wenigen Sekunden an. Je Kalender lässt sich wählen, ob Ort und Beschreibung mitgehen oder nur Titel und Zeit. (#8)
+
 - Kassenbuch übersichtlicher: acht Bereiche statt 17 Reiter. Vorlagen und Kategorien stehen unter Buchungen, Kontoauszüge unter Konten, Beitragsjahre und Lastschriften unter Beiträge, Kassensturz, Jahresabschluss und Kassenbericht unter Abschluss. Die Gläubigerdaten für Lastschriften trägst du jetzt beim Bankkonto ein (Konten → Konto bearbeiten); gibt es mehrere solche Konten, wählst du beim Erstellen einer Lastschrift eins, und beim Verbuchen ist es schon eingetragen. Vorhandene Gläubigerdaten werden beim Update zum ersten Bankkonto übernommen. (#53)
 
 - Die Einführung geht die Seitenleiste von oben nach unten durch, statt zwischen den Einträgen zu springen. (#52)

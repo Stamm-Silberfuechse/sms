@@ -196,6 +196,7 @@ def cleanup():
       delete from public.events where title like 'E2E%';
       delete from public.groups g where g.name like 'E2E%'
         and not exists (select 1 from public.groups c where c.parent_id = g.id);
+      delete from public.google_calendar_settings where client_email like 'sms-e2e-%';
       delete from public.calendars where name like 'E2E%';
       delete from public.event_series s where not exists (select 1 from public.events e where e.series_id = s.id);
       delete from public.mails where subject like 'E2E%';
