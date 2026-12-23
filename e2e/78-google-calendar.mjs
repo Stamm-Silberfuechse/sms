@@ -46,6 +46,16 @@ const row = card.locator('[data-test=google-calendar-row]', { hasText: 'E2E Goog
 await row.waitFor({ timeout: 10_000 })
 check((await row.innerText()).includes('nur Titel und Zeit'), 'the card lists the linked calendar')
 
+// taking over earlier Google calendars (#58): the dialog checks its form (the preview itself would ask Google)
+await card.locator('[data-test=google-import]').click()
+const imp = page.locator('[data-test=google-import-dialog]')
+await imp.waitFor()
+await imp.locator('[data-test=import-source] input').fill('kein wert')
+await imp.getByRole('button', { name: 'Vorschau' }).click()
+await imp.getByText('Keine gültige Kalender-ID').waitFor()
+check(await imp.getByText('Bitte wählen').count() === 1, 'the import asks for the old calendar id and the SMS calendar')
+await imp.getByRole('button', { name: 'Abbrechen' }).click()
+
 // the key is not readable through the database
 check((await rest(page, 'google_calendar_settings?select=client_email')).length === 0, 'the settings table is closed to the app')
 

@@ -63,6 +63,14 @@
         @click="syncNow"
       >Jetzt abgleichen</v-btn>
 
+      <v-btn
+        v-if="state.configured"
+        data-test="google-import"
+        prepend-icon="mdi-calendar-import"
+        variant="tonal"
+        @click="openImport"
+      >Alte Termine übernehmen</v-btn>
+
       <v-btn v-if="state.configured" prepend-icon="mdi-link-off" variant="text" @click="disconnect">Trennen</v-btn>
 
       <input
@@ -115,11 +123,100 @@
   </section>
 
   <v-divider />
+
+  <!-- events of Google calendars used before the SMS (#58) -->
+  <v-dialog v-model="importing" max-width="640">
+    <v-card data-test="google-import-dialog" rounded="lg" title="Alte Termine aus Google übernehmen">
+      <v-card-text>
+        <p class="text-body-medium text-medium-emphasis mb-4">
+          Teile den alten Google-Kalender mit {{ state.client_email }} (Leserecht reicht). Serientermine kommen als einzelne Termine;
+          was schon übernommen ist, kommt nicht doppelt. Die Termine landen danach auch in der Kopie in Google, wenn der SMS-Kalender verknüpft ist.
+        </p>
+
+        <v-form ref="importForm" class="form-grid" @submit.prevent="preview">
+          <v-text-field
+            v-model="imp.source"
+            class="full"
+            data-test="import-source"
+            hint="Einstellungen des alten Kalenders → „Kalender integrieren“ → Kalender-ID"
+            label="Kalender-ID des alten Google-Kalenders"
+            persistent-hint
+            :rules="[(v: string) => /^[\w.@#+-]{3,200}$/.test(v?.trim() ?? '') || 'Keine gültige Kalender-ID']"
+            @update:model-value="result = null"
+          />
+
+          <v-select
+            v-model="imp.calendar"
+            class="full"
+            data-test="import-target"
+            item-title="name"
+            item-value="id"
+            :items="state.calendars"
+            label="In diesen Kalender im SMS"
+            :rules="[(v: string | null) => !!v || 'Bitte wählen']"
+            @update:model-value="result = null"
+          />
+
+          <v-date-input v-model="imp.from" label="Von" :rules="[(v: Date | null) => !!v || 'Bitte ein Datum']" @update:model-value="result = null" />
+          <v-date-input v-model="imp.to" label="Bis" :rules="[(v: Date | null) => !!v || 'Bitte ein Datum']" @update:model-value="result = null" />
+        </v-form>
+
+        <v-alert
+          v-if="result && 'new' in result"
+          class="mt-4"
+          data-test="import-preview"
+          density="compact"
+          type="info"
+          variant="tonal"
+        >
+          <strong>{{ result.new }}</strong> neue Termine<template v-if="result.existing > 0">, {{ result.existing }} schon übernommen</template><template v-if="result.skipped > 0">, {{ result.skipped }} ausgelassen (abgesagt oder Kopien aus dem SMS)</template>
+          .
+          <ul v-if="result.sample.length > 0" class="mt-2 sample">
+            <li v-for="(e, i) in result.sample" :key="i">{{ formatDateTime(e.starts_at, e.all_day) }} – {{ e.title }}</li>
+          </ul>
+        </v-alert>
+
+        <v-alert
+          v-if="result && 'created' in result"
+          class="mt-4"
+          data-test="import-done"
+          density="compact"
+          type="success"
+          variant="tonal"
+        >{{ result.created }} Termine übernommen.</v-alert>
+      </v-card-text>
+
+      <v-card-actions>
+        <v-spacer />
+        <v-btn @click="importing = false">{{ result && 'created' in result ? 'Schließen' : 'Abbrechen' }}</v-btn>
+
+        <v-btn
+          v-if="!result || !('new' in result)"
+          color="primary"
+          :disabled="!!result && 'created' in result"
+          :loading="busy"
+          variant="tonal"
+          @click="preview"
+        >Vorschau</v-btn>
+
+        <v-btn
+          v-else
+          color="primary"
+          data-test="import-apply"
+          :disabled="result.new === 0"
+          :loading="busy"
+          variant="flat"
+          @click="apply"
+        >{{ result.new }} übernehmen</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script lang="ts" setup>
   // Google Calendar (#8): the service account's key (stored encrypted by sms-api, never shown again), its address to share the calendars
   // with, and per linked calendar the last run. The link itself (Google calendar id) is set in the calendar's dialog.
+  import { format } from 'date-fns'
   import { computed, onMounted, reactive, ref } from 'vue'
   import { confirm } from '@/composables/confirm'
   import { useNotify } from '@/composables/notify'
@@ -138,6 +235,43 @@
   const uploading = ref(false)
   const syncing = ref(false)
   const org = () => session.org!.id
+
+  // taking over earlier Google calendars (#58)
+  type Preview = { found: number, new: number, existing: number, skipped: number, sample: Array<{ title: string, starts_at: string, all_day: boolean }> }
+  type Done = { created: number, existing: number, skipped: number }
+  const importing = ref(false)
+  const busy = ref(false)
+  const importForm = ref<{ validate: () => Promise<{ valid: boolean }> }>()
+  const imp = reactive({ source: '', calendar: null as string | null, from: new Date(2000, 0, 1) as Date | null, to: new Date() as Date | null })
+  const result = ref<Preview | Done | null>(null)
+  const day = (d: Date) => format(d, 'yyyy-MM-dd')
+
+  function openImport () {
+    result.value = null
+    importing.value = true
+  }
+
+  async function run (applyIt: boolean) {
+    if (!(await importForm.value!.validate()).valid) {
+      return
+    }
+    busy.value = true
+    try {
+      result.value = await api<Preview | Done>('/admin/google-calendar/import', {
+        method: 'POST',
+        body: JSON.stringify({ org: org(), source: imp.source.trim(), calendar_id: imp.calendar, from: day(imp.from!), to: day(imp.to!), apply: applyIt }),
+      })
+      if (applyIt) {
+        void load()
+      }
+    } catch (error) {
+      fail(error)
+    } finally {
+      busy.value = false
+    }
+  }
+  const preview = () => run(false)
+  const apply = () => run(true)
 
   const fail = (error: unknown) => notify.error(error instanceof ApiError ? error.message : 'Das hat nicht geklappt.')
 
@@ -210,5 +344,9 @@
 
 .steps li + li {
   margin-top: 4px;
+}
+
+.sample {
+  padding-inline-start: 1.25rem;
 }
 </style>

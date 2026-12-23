@@ -34,6 +34,15 @@ Einrichten (einmal je Organisation):
    passenden Kalender eintragen, mit „Prüfen“ testen und speichern.
 
 Was in Google steht: Titel und Zeit, und solange „Ort und Beschreibung mitschicken“ an ist, auch Ort, Beschreibung, Gruppen, der Link
-zur Anmeldung und ein Link zum Termin im SMS. Teilnehmende und andere Angaben zu Personen gehen nie mit. Termine, die länger als zwei
-Monate vorbei sind, bleiben in Google, wie sie sind. Wird ein Termin gelöscht, ausgeblendet oder in einen anderen Kalender verschoben,
-verschwindet oder wandert auch die Kopie. „Trennen“ löscht den Schlüssel; die Termine bleiben dann in Google stehen.
+zur Anmeldung und ein Link zum Termin im SMS. Teilnehmende und andere Angaben zu Personen gehen nie mit. Auch vergangene Termine werden
+kopiert. Wird ein Termin im SMS gelöscht, aus dem Kalender ausgeblendet oder in einen anderen Kalender verschoben, verschwindet oder
+wandert auch die Kopie. Nimmst du beim SMS-Kalender die Google-Kalender-ID heraus, bleiben die Kopien in Google stehen und werden nur
+nicht mehr aktualisiert; ebenso bei „Trennen“ (das löscht zusätzlich den Schlüssel). Der Link „Im SMS“ führt über einen
+Weiterleitungs-Hinweis von Google, der sich nicht abschalten lässt.
+
+### Alte Termine aus Google übernehmen
+
+Termine aus Google-Kalendern, die vor dem SMS genutzt wurden, holst du mit **„Alte Termine übernehmen“**: Den alten Kalender mit der
+Adresse des Dienstkontos teilen (Leserecht reicht), seine Kalender-ID, den Ziel-Kalender im SMS und den Zeitraum wählen, die Vorschau
+prüfen und übernehmen. Serientermine kommen als einzelne Termine, abgesagte und die Kopien des SMS selbst bleiben weg, und ein zweiter
+Lauf legt nichts doppelt an. Übernommen werden Titel, Zeit, Ort und Beschreibung (als Text).

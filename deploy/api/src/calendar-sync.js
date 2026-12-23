@@ -9,8 +9,6 @@ import { createGoogleCalendar, describe } from './gcal.js'
 export const GOOGLE_PLACE = org => `google-calendar|${org}`
 const ZONE = 'Europe/Berlin'
 const DAY = 24 * 3600 * 1000
-// events that ended longer ago than this are left as they are in Google (the past does not change, and the runs stay small)
-const PAST_DAYS = 60
 
 /** the date (yyyy-mm-dd) of an instant in Berlin */
 export function berlinDate (instant) {
@@ -43,11 +41,11 @@ export function plainText (html) {
 export function googleEvent (e, { appUrl, org }) {
   let start, end
   if (e.all_day) {
+    // the SMS stores an all-day event from the midnight of its first day to the midnight after its last day (like Google's end date)
     const first = berlinDate(e.starts_at)
-    const last = e.ends_at ? berlinDate(e.ends_at) : first
-    // Google's end date is the day after
+    const after = e.ends_at ? berlinDate(e.ends_at) : ''
     start = { date: first }
-    end = { date: nextDay([first, last].toSorted().at(-1)) }
+    end = { date: after > first ? after : nextDay(first) }
   } else {
     const from = new Date(e.starts_at)
     // without an end (or "open end") Google still needs one: an hour
@@ -88,27 +86,21 @@ export function googleEvent (e, { appUrl, org }) {
 export const hashOf = event => createHash('sha256').update(JSON.stringify(event)).digest('base64url').slice(0, 32)
 
 /**
- * What a run does, from the events that should be in Google and the links of earlier runs:
- * insert (new), update (changed, or the hash differs), move (other Google calendar: delete there, insert here), remove (gone, hidden,
- * calendar unlinked). Events that ended long ago are neither touched nor removed.
+ * What a run does, from the events that should be in Google and the links of earlier runs (past events included, #58):
+ * insert (new), update (changed, or the hash differs), move (other Google calendar: delete there, insert here), remove (deleted in the SMS,
+ * or hidden from the calendar), forget (the SMS calendar is no longer linked: the copies stay in Google as they are, nothing is deleted).
  */
-export function plan (rows, links, { appUrl, org, now = Date.now() }) {
+export function plan (rows, links, { appUrl, org }) {
   const byEvent = new Map(links.map(l => [l.event_id, l]))
   const seen = new Set()
   const ops = []
-  const cutoff = now - PAST_DAYS * DAY
   for (const r of rows) {
     seen.add(r.id)
     const link = byEvent.get(r.id)
-    const old = new Date(r.ends_at ?? r.starts_at).valueOf() < cutoff
-    const wanted = r.google_calendar_id && r.show_in_calendar
-    if (!wanted) {
+    if (!r.google_calendar_id || !r.show_in_calendar) {
       if (link) {
-        ops.push({ op: 'remove', link })
+        ops.push({ op: r.google_calendar_id ? 'remove' : 'forget', link })
       }
-      continue
-    }
-    if (old && (!link || link.google_calendar_id === r.google_calendar_id)) {
       continue
     }
     const event = googleEvent(r, { appUrl, org })
@@ -132,7 +124,7 @@ export function plan (rows, links, { appUrl, org, now = Date.now() }) {
 }
 
 /** one run for an organization; returns { done, errors } or null without a service account */
-export async function syncOrganization ({ db, secrets, org, appUrl, log, google = null, now = Date.now() }) {
+export async function syncOrganization ({ db, secrets, org, appUrl, log, google = null }) {
   const [settings] = await db.asService(tx => tx`select * from public.google_calendar_settings where organization_id = ${org}`)
   const calendars = await db.asService(tx => tx`
     select id, google_calendar_id from public.calendars where organization_id = ${org} and google_calendar_id is not null`)
@@ -160,10 +152,12 @@ export async function syncOrganization ({ db, secrets, org, appUrl, log, google 
   const failed = new Map()
   const counts = new Map(calendars.map(c => [c.id, 0]))
   let done = 0
-  for (const o of plan(rows, links, { appUrl, org, now })) {
+  for (const o of plan(rows, links, { appUrl, org })) {
     try {
-      if (o.op === 'remove') {
-        await client.remove(o.link.google_calendar_id, o.link.google_event_id)
+      if (o.op === 'remove' || o.op === 'forget') {
+        if (o.op === 'remove') {
+          await client.remove(o.link.google_calendar_id, o.link.google_event_id)
+        }
         await db.asService(tx => tx`delete from public.google_calendar_links where event_id = ${o.link.event_id}`)
       } else {
         let googleId

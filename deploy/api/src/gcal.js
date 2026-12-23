@@ -34,7 +34,7 @@ export function parseServiceAccount (text) {
 const b64url = value => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url')
 
 /** a client for one service account; the access token is kept until shortly before it expires */
-export function createGoogleCalendar (key, { fetchImpl = fetch, now = () => Date.now() } = {}) {
+export function createGoogleCalendar (key, { fetchImpl = fetch, now = () => Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   let token = null
   let expires = 0
 
@@ -59,20 +59,30 @@ export function createGoogleCalendar (key, { fetchImpl = fetch, now = () => Date
     return token
   }
 
+  // Google limits calls per minute: on "rate limit" it waits and tries again (1, 2, 4, 8, 16 s)
+  const limited = (status, data) => status === 429
+    || (status === 403 && /rate ?limit/i.test(`${data.error?.errors?.[0]?.reason ?? ''} ${data.error?.message ?? ''}`))
+
   async function call (method, path, body) {
-    const response = await fetchImpl(`${API}${path}`, {
-      method,
-      headers: { 'authorization': `Bearer ${await accessToken()}`, 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    if (response.status === 204) {
-      return null
-    }
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) {
+    for (let attempt = 0; ; attempt++) {
+      const response = await fetchImpl(`${API}${path}`, {
+        method,
+        headers: { 'authorization': `Bearer ${await accessToken()}`, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      if (response.status === 204) {
+        return null
+      }
+      const data = await response.json().catch(() => ({}))
+      if (response.ok) {
+        return data
+      }
+      if (limited(response.status, data) && attempt < 5) {
+        await wait(1000 * 2 ** attempt)
+        continue
+      }
       throw new GoogleError(response.status, data.error?.message || `Google antwortet mit ${response.status}`)
     }
-    return data
   }
 
   const cal = id => `/calendars/${encodeURIComponent(id)}`
@@ -87,6 +97,21 @@ export function createGoogleCalendar (key, { fetchImpl = fetch, now = () => Date
       }
     },
     insert: (calendarId, event) => call('POST', `${cal(calendarId)}/events`, event),
+    /** all events between two instants, series as single events (every page) */
+    async list (calendarId, { from, to }) {
+      const items = []
+      let page = ''
+      do {
+        const query = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '2500', timeMin: from.toISOString(), timeMax: to.toISOString() })
+        if (page) {
+          query.set('pageToken', page)
+        }
+        const data = await call('GET', `${cal(calendarId)}/events?${query}`)
+        items.push(...(data?.items ?? []))
+        page = data?.nextPageToken ?? ''
+      } while (page && items.length < 20_000)
+      return items
+    },
     update: (calendarId, eventId, event) => call('PUT', `${cal(calendarId)}/events/${encodeURIComponent(eventId)}`, event),
     async remove (calendarId, eventId) {
       try {
