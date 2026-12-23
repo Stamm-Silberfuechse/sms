@@ -21,7 +21,37 @@
         <v-card class="h-100" variant="flat">
           <v-card-item :subtitle="session.email" :title="session.name || 'Dein Login'">
             <template #prepend>
-              <v-avatar color="primary" size="48" variant="tonal">
+              <!-- a login that is one member: that member's picture, changed right here (#60); household logins keep the initials -->
+              <AvatarEditor
+                v-if="session.selfPerson"
+                :organization-id="session.selfPerson.organization_id"
+                :person-id="session.selfPerson.id"
+                :photo-path="session.selfPerson.photo_path"
+                @changed="session.load()"
+              >
+                <template #activator="{ props }">
+                  <v-badge
+                    v-bind="props"
+                    bordered
+                    class="clickable"
+                    color="primary"
+                    data-test="account-avatar-edit"
+                    icon="mdi-camera-outline"
+                    location="bottom end"
+                    offset-x="4"
+                    offset-y="4"
+                  >
+                    <PersonAvatar
+                      :first-name="session.selfPerson.first_name"
+                      :last-name="session.selfPerson.last_name"
+                      :photo-path="session.selfPerson.photo_path"
+                      :size="48"
+                    />
+                  </v-badge>
+                </template>
+              </AvatarEditor>
+
+              <v-avatar v-else color="primary" size="48" variant="tonal">
                 <span class="text-title-medium">{{ initials }}</span>
               </v-avatar>
             </template>
@@ -234,6 +264,7 @@
   import MyTickets from '@/components/feedback/MyTickets.vue'
   import AccountFlowDialog from '@/components/flow/AccountFlowDialog.vue'
   import GroupChip from '@/components/groups/GroupChip.vue'
+  import AvatarEditor from '@/components/members/AvatarEditor.vue'
   import FamilyHistory from '@/components/members/FamilyHistory.vue'
   import PersonAvatar from '@/components/members/PersonAvatar.vue'
   import MyOfflineBundles from '@/components/offline/MyOfflineBundles.vue'

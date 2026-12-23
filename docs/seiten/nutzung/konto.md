@@ -41,3 +41,9 @@ Unter **Mein Konto** findest du:
 ## Abmelden
 
 Abmelden beendet auch die Sitzung bei Authentik. Auf einem geteilten Gerät musst du danach das Passwort neu eingeben.
+
+## Profilbild
+
+Gehört dein Login zu genau einem Mitglied (dir selbst), zeigen die Seitenleiste und **Mein Konto** dessen Profilbild. Ändern kannst du es
+in Mein Konto über das Kamera-Symbol am Bild oder auf deiner Mitgliederseite; es ist dasselbe Bild. Ein Login für einen Haushalt
+(Familien-Login) oder ein Login ohne eigene Person hat kein Bild, sondern zeigt die Anfangsbuchstaben des Namens.

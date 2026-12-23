@@ -116,7 +116,22 @@
 
         <v-list-item class="py-2 user-item" lines="two">
           <template #prepend>
-            <v-avatar color="primary" size="36" variant="tonal">
+            <!-- a login that is one member shows that member's picture; household logins keep the initials (#60) -->
+            <PersonAvatar
+              v-if="session.selfPerson"
+              data-test="account-avatar"
+              :first-name="session.selfPerson.first_name"
+              :last-name="session.selfPerson.last_name"
+              :photo-path="session.selfPerson.photo_path"
+            />
+
+            <v-avatar
+              v-else
+              color="primary"
+              data-test="account-avatar"
+              size="36"
+              variant="tonal"
+            >
               <span class="text-body-medium font-weight-medium">{{ initials }}</span>
             </v-avatar>
           </template>
@@ -202,6 +217,7 @@
   import CommandPalette from '@/components/CommandPalette.vue'
   import FeedbackDialog from '@/components/feedback/FeedbackDialog.vue'
   import FeedbackFab from '@/components/feedback/FeedbackFab.vue'
+  import PersonAvatar from '@/components/members/PersonAvatar.vue'
   import NotificationBell from '@/components/notifications/NotificationBell.vue'
   import OfflineOutboxBanner from '@/components/offline/OfflineOutboxBanner.vue'
   import TourOverlay from '@/components/onboarding/TourOverlay.vue'
