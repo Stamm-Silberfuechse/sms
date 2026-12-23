@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Die Einführung geht die Seitenleiste von oben nach unten durch, statt zwischen den Einträgen zu springen. (#52)
+
 - Bei eingeklappter Seitenleiste steht das Profilbild unten mittig, auf einer Linie mit den Symbolen darüber. (#51)
 
 ## 2026.12.23+1 – 23.12.2026

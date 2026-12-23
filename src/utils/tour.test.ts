@@ -1,5 +1,6 @@
 import type { Permission } from '@/types/db'
 import { describe, expect, it } from 'vitest'
+import { mainPages } from './navigation'
 import { tourSteps } from './tour'
 
 function session (permissions: Permission[] = [], extra: { isLeader?: boolean, persons?: unknown[] } = {}) {
@@ -36,6 +37,14 @@ describe('tour', () => {
     const steps = tourSteps(session(['all']))
     expect(steps.find(s => s.id === 'calendar')).toMatchObject({ target: '[data-tour="calendar"]', drawer: true })
     expect(steps.find(s => s.id === 'welcome')!.target).toBeUndefined()
+  })
+
+  it('goes through the side bar from top to bottom (#52)', () => {
+    const s = session(['all'], { isLeader: true })
+    const order = [...mainPages(s).map(i => i.tour), 'admin', 'account']
+    const nav = ids(tourSteps(s).filter(step => step.drawer))
+    expect(nav).toEqual(order.filter(t => nav.includes(t)))
+    expect(nav.indexOf('ledger')).toBeLessThan(nav.indexOf('calendar'))
   })
 
   it('has unique step ids', () => {
