@@ -3,7 +3,7 @@
 #   db        supabase/postgres (Postgres 17 + the roles/schemas the other services expect)
 #   rest      PostgREST: the database as a REST API, row-level security per user
 #   realtime  live updates (postgres_changes / broadcast / presence)
-#   storage   file uploads (local disk backend)
+#   storage   file uploads (local disk backend), resumable (tus) for large videos
 #   api       our own service: newsletters (SMTP, BCC), Authentik user management
 #
 # Deliberately NOT included: Supabase Auth (GoTrue: Authentik issues the tokens), the Kong/Envoy
@@ -136,7 +136,15 @@ services:
       DATABASE_URL: postgres://supabase_storage_admin:${DB_PASSWORD_STORAGE:-${POSTGRES_PASSWORD}}@db:5432/postgres
       STORAGE_PUBLIC_URL: ${PUBLIC_URL:?missing in .env}
       REQUEST_ALLOW_X_FORWARDED_PATH: "true"
-      FILE_SIZE_LIMIT: 52428800
+      # 500 MB: videos in galleries (#4); every bucket has its own, smaller limit (the gallery bucket the same)
+      FILE_SIZE_LIMIT: 524288000
+      # resumable uploads (tus, /storage/v1/upload/resumable): an unfinished upload stays resumable for a day (a camp's connection),
+      # not the default hour (only S3/gateway; the file backend keeps them anyway)
+      TUS_URL_EXPIRY_MS: "86400000"
+      # the AWS SDK's default checksums send streamed bodies without Content-Length (aws-chunked), which the gateway (rclone's S3
+      # server) refuses with 411: the parts of a resumable upload failed. Checksums only where S3 requires them.
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
       # file: on this server (volume storage-data); s3: through the gateway (rclone), which keeps the files wherever the app says
       # (Verwaltung → Organisation → Speicher: this server, S3, Nextcloud, Google Drive); deploy/storage-gateway.sh switches
       STORAGE_BACKEND: ${STORAGE_BACKEND:-file}

@@ -352,6 +352,11 @@ export interface GalleryPhoto {
   gallery_id: string
   path: string
   thumbnail_path: string
+  /** 'video': path is the recorded file, thumbnail_path (and the -md copy) its poster frame (#4) */
+  kind?: 'photo' | 'video'
+  mime_type?: string
+  /** length of a video in seconds */
+  duration?: number | null
   width: number | null
   height: number | null
   size: number | null

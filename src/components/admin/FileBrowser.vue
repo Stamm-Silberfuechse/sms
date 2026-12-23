@@ -55,7 +55,7 @@
               <template #prepend>
                 <v-avatar class="mr-3" rounded size="56" variant="tonal">
                   <v-img v-if="previews[f.name]" cover :src="previews[f.name]" />
-                  <v-icon v-else :icon="f.image ? 'mdi-image-outline' : 'mdi-file-outline'" />
+                  <v-icon v-else :icon="f.image ? 'mdi-image-outline' : (f.video ? 'mdi-video-outline' : 'mdi-file-outline')" />
                 </v-avatar>
               </template>
 
@@ -123,7 +123,7 @@
   interface Entry { kind: 'folder' | 'file', name: string, size: number, files: number, mime: string | null, created_at: string | null, uploader: string | null, used_by: Usage | null }
   interface Usage { type: 'person' | 'gallery' | 'event' | 'mail' | 'fundsache', id: string, label: string }
   interface Node { id: string, title: string, icon: string, note?: string, bucket: string, path: string, children?: Node[] }
-  interface Row extends Entry { image: boolean, variants: Array<{ label: string, size: number | null }> }
+  interface Row extends Entry { image: boolean, video?: boolean, variants: Array<{ label: string, size: number | null }> }
 
   const BUCKETS: Record<string, { name: string, icon: string, copies: Array<{ suffix: 'sm' | 'md' | 'thumb', label: string }> }> = {
     'gallery': { name: 'Fotos', icon: 'mdi-image-multiple-outline', copies: [{ suffix: 'thumb', label: '480 px' }, { suffix: 'md', label: '1024 px' }] },
@@ -202,11 +202,14 @@
     const entries = (await list(node.bucket, node.path)).filter(e => e.kind === 'file')
     const names = new Set(entries.map(e => e.name))
     const copies = BUCKETS[node.bucket]?.copies ?? []
-    const isCopy = (n: string) => /-(?:sm|md|thumb)\.jpg$/i.test(n) && copies.length > 0 && names.has(n.replace(/-(?:sm|md|thumb)\.jpg$/i, '.jpg'))
+    // a copy belongs to the original of the same name: a photo (.jpg) or a video (its poster frames)
+    const stems = new Set(entries.flatMap(e => /\.(?:jpg|mp4|mov|webm)$/i.test(e.name) ? [e.name.replace(/\.[^.]+$/, '')] : []))
+    const isCopy = (n: string) => /-(?:sm|md|thumb)\.jpg$/i.test(n) && copies.length > 0 && stems.has(n.replace(/-(?:sm|md|thumb)\.jpg$/i, ''))
     rows.value = entries.filter(e => !isCopy(e.name)).map(e => ({
       ...e,
       image: /^image\//.test(e.mime ?? ''),
-      variants: /\.jpg$/i.test(e.name) ? copies.map(c => ({ label: c.label, size: entries.find(x => x.name === variantPath(e.name, c.suffix))?.size ?? null })) : [],
+      video: /^video\//.test(e.mime ?? ''),
+      variants: /\.(?:jpg|mp4|mov|webm)$/i.test(e.name) ? copies.map(c => ({ label: c.label, size: entries.find(x => x.name === variantPath(e.name, c.suffix))?.size ?? null })) : [],
     }))
     loadingFiles.value = false
     // a preview is the smallest copy there is (else the file itself when it is small)

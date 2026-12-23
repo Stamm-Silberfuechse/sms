@@ -10,9 +10,9 @@ export const AVATAR_SIZE = 512
 export const AVATAR_SMALL = 128
 export const PHOTO_MEDIUM = 1024
 
-/** path of the smaller copy of an original ("a/b.jpg", "sm" -> "a/b-sm.jpg") */
+/** path of the smaller copy of an original ("a/b.jpg", "sm" -> "a/b-sm.jpg"; a video's poster: "a/b.mp4", "md" -> "a/b-md.jpg") */
 export function variantPath (path: string, variant: 'sm' | 'md' | 'thumb'): string {
-  return path.replace(/\.jpg$/i, `-${variant}.jpg`)
+  return path.replace(/\.(?:jpg|mp4|mov|webm)$/i, `-${variant}.jpg`)
 }
 
 async function bitmapOf (file: Blob): Promise<ImageBitmap> {

@@ -39,6 +39,21 @@ class ChangelogTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             cr.release(out.replace('## Unveröffentlicht', '## Unveröffentlicht\n- x', 1), '2026.10.24+1', '24.10.2026')
 
+    def test_titles(self):
+        text = SAMPLE.replace('## Unveröffentlicht', '## Unveröffentlicht · Neue Sachen').replace(
+            '23.10.2026', '23.10.2026 · Erste Version'
+        )
+        self.assertEqual(cr.find(text, 'unreleased')[0], '## Unveröffentlicht · Neue Sachen')
+        self.assertIsNotNone(cr.find(text, '2026.10.23+4'))
+        out = cr.release(text, '2026.10.24+1', '24.10.2026')
+        self.assertIn('## Unveröffentlicht\n\n## 2026.10.24+1 – 24.10.2026 · Neue Sachen\n\n### Neu', out)
+        self.assertIn('## 2026.10.23+4 – 23.10.2026 · Erste Version', out)
+
+    def test_period_sections_are_not_versions(self):
+        text = SAMPLE + '\n## 21.10.2026 · Erste Beta\n\n- Ganz früh.\n'
+        self.assertIsNone(cr.find(text, '21.10.2026'))
+        self.assertEqual(cr.find(text, '2026.10.23+4')[1].strip(), '### Neu\n- Älteres.')
+
     def test_cli(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'CHANGELOG.md'
