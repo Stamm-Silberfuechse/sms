@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+## 2026.12.23+7 – 23.12.2026
+
 - Google Kalender: Die Termine eines Kalenders lassen sich in einen Google-Kalender kopieren, den du teilen kannst (Verwaltung → Organisation → Kalender). Ein Google-Dienstkonto schreibt sie dort hinein; gepflegt wird nur im SMS, Änderungen kommen nach wenigen Sekunden an. Je Kalender lässt sich wählen, ob Ort und Beschreibung mitgehen oder nur Titel und Zeit. (#8)
 
 ## 2026.12.23+5 – 23.12.2026
