@@ -70,7 +70,8 @@ export default async function announcements (app, { db, push }) {
       throw new HttpError(409, 'Diese Ankündigung wurde schon als Push gesendet.')
     }
     const recipients = (await audienceAccounts(db, org, a.groups)).filter(id => id !== req.claims.sub)
-    const sent = await push.sendToAccounts(recipients, { title: a.title, body: plainText(a.body_html) || 'Neue Ankündigung', url: '/', topic: 'announcement' })
+    // one notification each; push and mail as each login chose for announcements (Mein Konto)
+    const sent = await push.sendToAccounts(recipients, { title: a.title, body: plainText(a.body_html) || 'Neue Ankündigung', url: '/', topic: 'announcement' }, 'announcement', { org })
     req.log.info({ announcement: a.id, recipients: recipients.length, sent }, 'announcement pushed')
     return { recipients: recipients.length, sent }
   })

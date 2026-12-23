@@ -28,7 +28,7 @@ export default async function tickets (app, { db, push }) {
     if (t.created_by === req.claims.sub) {
       throw new HttpError(400, 'Das Ticket ist von dir selbst, eine Benachrichtigung ist nicht nötig.')
     }
-    const sent = await push.sendToAccounts([t.created_by], { title: 'Dein Feedback', body: ticketPushText(t), url: '/konto', topic: 'ticket' })
+    const sent = await push.sendToAccounts([t.created_by], { title: 'Dein Feedback', body: ticketPushText(t), url: '/konto', topic: 'ticket' }, 'personal', { org })
     await db.asService(tx => tx`update public.tickets set notified_at = now() where id = ${t.id}`)
     req.log.info({ ticket: t.id, sent }, 'ticket reporter notified')
     return { sent }

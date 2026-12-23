@@ -423,15 +423,28 @@ export const STATUS_LABELS: Record<PersonStatus, { label: string, color: string 
 export interface Hook {
   id: string
   organization_id: string
-  area: 'fundsachen'
-  event: 'created' | 'updated' | 'claimed' | 'archived' | 'deleted'
-  action: 'mail' | 'push'
+  area: string
+  event: string
   to_creator: boolean
   to_actor: boolean
   to_roles: string[]
   note: string
   enabled: boolean
   created_at: string
+}
+
+/** an entry of the hook catalog (public.hook_events, migration 0105) */
+export interface HookEvent {
+  area: string
+  event: string
+  area_label: string
+  label: string
+  title: string
+  gate: string | null
+  check_table: string | null
+  path: string
+  batch: boolean
+  sort: number
 }
 
 export interface AnnouncementLink { label: string, url: string }

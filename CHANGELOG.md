@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Benachrichtigungen für alles: Unter Verwaltung → Benachrichtigungen lassen sich jetzt fast alle Ereignisse wählen (Anmeldungen und Abmeldungen, neue oder geänderte Termine, Registrierungen, Rundmails, Buchungen, Auslagen, Lastschriften, Fotos, Live-Feed, Feedback, Ankündigungen, Dokumente, Mitglieder, Gruppen, Anwesenheit, Auszeichnungen, Fundsachen). Jede Person bekommt pro Ereignis genau eine Benachrichtigung ins Benachrichtigungs-Center, und nur über Dinge, die sie sehen darf. Ob daraus zusätzlich ein Push oder eine E-Mail wird, stellst du in Mein Konto je Art selbst ein. (#63)
+
 ## 2026.12.23+10 – 23.12.2026
 
 - Profilbild als Avatar: Gehört ein Login zu genau einem Mitglied, zeigen Seitenleiste und Mein Konto dessen Profilbild; in Mein Konto lässt es sich über das Kamera-Symbol ändern. Familien-Logins und Logins ohne eigene Person behalten die Initialen. (#60)

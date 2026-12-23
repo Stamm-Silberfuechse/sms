@@ -16,6 +16,8 @@ revoke insert, update, delete on public.event_incidents from authenticated;
 -- Kassenbuch (#305, #306): closed years and cash count protocols are written only by their functions
 revoke insert, update, delete on public.ledger_years, public.ledger_cash_counts from authenticated;
 revoke update, delete on public.ledger_claims from authenticated;
+-- the hook catalog (#63) comes with the migrations; logins only read it
+revoke insert, update, delete on public.hook_events from authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
 grant usage on schema app to anon, authenticated, service_role;

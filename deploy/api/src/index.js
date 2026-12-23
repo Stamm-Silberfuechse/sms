@@ -139,7 +139,9 @@ app.setErrorHandler((error, req, reply) => {
   return reply.code(500).send({ error: 'Das hat nicht geklappt. Bitte versuch es noch einmal.' })
 })
 
-const push = createPush({ publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT, db, log: app.log })
+const publicUrl = required('PUBLIC_URL').replace(/\/$/, '')
+// notifications: the center, then push and mail as each login chose (Mein Konto)
+const push = createPush({ publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT, db, log: app.log, mailers, publicUrl })
 
 // Web Push: the public key for subscribing, and a test message to one's own devices
 app.get('/api/push/key', async () => ({ key: push.enabled ? push.publicKey : null }))
@@ -148,7 +150,6 @@ app.post('/api/push/test', async req => {
   return { sent }
 })
 
-const publicUrl = required('PUBLIC_URL').replace(/\/$/, '')
 await app.register(mails, { db, mailers, storageUrl, serviceKey, publicUrl })
 // Storage behind the gateway (storage-gateway.sh): where the files live is chosen in the app (Verwaltung → Organisation → Speicher)
 const gatewayEnabled = env.STORAGE_BACKEND === 's3' && Boolean(env.GATEWAY_URL)
@@ -219,7 +220,7 @@ async function retention () {
   }
 }
 // new self-registrations: a push to those who may approve them (every 2 minutes; the first run only records what waits)
-const registrationCheck = () => notifyRegistrations({ db, push, authentik, log: app.log, pendingGroup: pendingGroupName }).catch(error => app.log.error({ err: error.message }, 'registration check failed'))
+const registrationCheck = () => notifyRegistrations({ db, push, authentik, mailers, publicUrl, log: app.log, pendingGroup: pendingGroupName }).catch(error => app.log.error({ err: error.message }, 'registration check failed'))
 setTimeout(registrationCheck, 20_000)
 setInterval(registrationCheck, 2 * 60 * 1000)
 

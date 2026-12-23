@@ -1,7 +1,8 @@
 // Hooks, for org.admin (Verwaltung → Benachrichtigungen; the hooks themselves are read and written through the database's RLS):
-//   POST /api/admin/hooks/:id/test?org=    runs the hook once with a made-up event, the caller counts as a recipient too
+//   POST /api/admin/hooks/:id/test?org=    runs the hook once with a made-up event, the caller counts as a recipient too.
+//                                          Each recipient gets one notification; push and mail follow their own choices in Mein Konto.
 import { HttpError, requirePermission } from '../errors.js'
-import { runHook } from '../hooks.js'
+import { dispatch } from '../hooks.js'
 
 export default async function hooks (app, deps) {
   app.post('/api/admin/hooks/:id/test', async req => {
@@ -11,8 +12,9 @@ export default async function hooks (app, deps) {
     if (!hook) {
       throw new HttpError(404, 'Diesen Hook gibt es nicht.')
     }
-    const event = { type: 'hook', area: hook.area, event: hook.event, org, id: '00000000-0000-0000-0000-000000000000', title: 'Test', created_by: req.claims.sub, by: req.claims.sub }
-    const result = await runHook(hook, event, deps, { keepActor: true })
+    // no object: who may receive it is decided by the event's permission alone (the gate of the catalog)
+    const event = { type: 'hook', area: hook.area, event: hook.event, org, key: null, ref: null, title: 'Test', detail: 'Ein Test aus Verwaltung → Benachrichtigungen', created_by: req.claims.sub, by: req.claims.sub }
+    const result = await dispatch(event, deps, { hooks: [hook], keepActor: true })
     req.log.info({ hook: hook.id, by: req.claims.sub, ...result }, 'hook tested')
     return result
   })

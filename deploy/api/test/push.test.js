@@ -1,54 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as webpush from 'web-push'
-import { createPush, handleNotification, notificationRow, notifyRegistrations } from '../src/push.js'
+import { channelsFor, createPush, DEFAULTS, notificationMailText, notificationRow, notifyRegistrations } from '../src/push.js'
 
 const log = { info () {}, warn () {}, error () {} }
-
-function deps ({ post, subs }) {
-  const sent = []
-  let call = 0
-  return {
-    sent,
-    deps: {
-      log,
-      authentik: { configured: false },
-      push: {
-        sendToAccounts: async (ids, payload, kind) => {
-          sent.push({ ids, payload, kind })
-          return ids.length
-        },
-      },
-      // first query: the post, second: the subscriptions
-      db: { asService: async () => (call++ === 0 ? (post ? [post] : []) : subs) },
-    },
-  }
-}
-
-test('a feed post goes to the subscribers except the author', async () => {
-  const { sent, deps: d } = deps({ post: { body: 'Wir sind angekommen!', title: 'Großfahrt', photos: 0 }, subs: [{ account_id: 'a' }, { account_id: 'author' }, { account_id: 'b' }] })
-  await handleNotification({ type: 'feed_post', post_id: 'p', event_id: 'e', by: 'author' }, d)
-  assert.deepEqual(sent[0].ids, ['a', 'b'])
-  assert.equal(sent[0].payload.title, 'Neu: Großfahrt')
-  assert.equal(sent[0].payload.body, 'Wir sind angekommen!')
-  assert.equal(sent[0].payload.url, '/termine/e/feed')
-  assert.equal(sent[0].kind, 'feed', 'the login\'s "no feed push" choice applies')
-})
-
-test('long texts are shortened and photo-only posts say so', async () => {
-  const long = deps({ post: { body: 'x'.repeat(300), title: 'T', photos: 0 }, subs: [{ account_id: 'a' }] })
-  await handleNotification({ type: 'feed_post', post_id: 'p', event_id: 'e', by: 'z' }, long.deps)
-  assert.equal(long.sent[0].payload.body.length, 118)
-  const photos = deps({ post: { body: '  ', title: 'T', photos: 2 }, subs: [{ account_id: 'a' }] })
-  await handleNotification({ type: 'feed_post', post_id: 'p', event_id: 'e', by: 'z' }, photos.deps)
-  assert.equal(photos.sent[0].payload.body, 'Neue Fotos')
-})
-
-test('a deleted post sends nothing', async () => {
-  const { sent, deps: d } = deps({ post: null, subs: [] })
-  await handleNotification({ type: 'feed_post', post_id: 'p', event_id: 'e', by: 'z' }, d)
-  assert.equal(sent.length, 0)
-})
 
 /** fakes for notifyRegistrations: Authentik groups, the notices table, the roles */
 function registrationDeps ({ pending, known = [], approvers = ['boss'], superusers = [] }) {
@@ -59,7 +14,7 @@ function registrationDeps ({ pending, known = [], approvers = ['boss'], superuse
     sent, inserted,
     deps: {
       log,
-      push: { sendToAccounts: async (ids, payload) => (sent.push({ ids, payload }), ids.length) },
+      push: { deliver: async (ids, payload, kind) => (sent.push({ ids, payload, kind }), { pushed: ids.length, mailed: 0 }) },
       authentik: {
         configured: true,
         groupByName: async () => ({ pk: 'pending' }),
@@ -99,6 +54,7 @@ test('a new registration goes to those who may approve, once', async () => {
   const { sent, inserted, deps: d } = registrationDeps({ pending: [paula], known: [MARKER], approvers: ['boss', 'stafue'], superusers: ['webmaster', 'boss'] })
   assert.equal(await notifyRegistrations(d), 1)
   assert.deepEqual(sent[0].ids, ['boss', 'stafue', 'webmaster'], 'roles that may approve, and the administrators, each once')
+  assert.equal(sent[0].kind, 'tasks')
   assert.equal(sent[0].payload.title, 'Neue Registrierung')
   assert.match(sent[0].payload.body, /Paula Muster \(paula@example\.org\)/)
   assert.equal(sent[0].payload.url, '/verwaltung/zugaenge?tab=freischaltungen')
@@ -114,8 +70,8 @@ test('administrators and technical accounts are not announced', async () => {
   assert.deepEqual(sent, [])
 })
 
-/** a fake database for createPush: records the queries, answers the insert and the subscription lookup */
-function pushDb ({ accounts = [], subs = [] } = {}) {
+/** a fake database for createPush: records the queries, answers the insert, the logins' choices and the subscription lookup */
+function pushDb ({ accounts = [], subs = [], prefs = {}, sender = { name: 'Stamm', address: 'sms@example.org' } } = {}) {
   const queries = []
   return {
     queries,
@@ -126,7 +82,13 @@ function pushDb ({ accounts = [], subs = [] } = {}) {
         return Promise.resolve(accounts.map((a, i) => ({ id: `n${i}`, account_id: a })))
       }
       if (text.includes('from public.push_subscriptions')) {
-        return Promise.resolve(subs)
+        return Promise.resolve(subs.filter(sub => values[0].includes(sub.account_id)))
+      }
+      if (text.includes('left join public.account_preferences')) {
+        return Promise.resolve(accounts.map(id => ({ id, email: `${id}@example.org`, prefs: prefs[id] ?? {} })))
+      }
+      if (text.includes('from public.organizations')) {
+        return Promise.resolve(sender ? [{ id: 'org', sender }] : [])
       }
       return Promise.resolve([])
     }) },
@@ -164,48 +126,47 @@ test('a push carries the id of its notification', async () => {
   assert.deepEqual(sentBodies, [{ title: 'T', body: 'B', url: '/', id: 'n0' }])
 })
 
-test('a booking waiting for approval goes to the approvers, not to who submitted it', async () => {
-  const sent = []
-  let call = 0
-  const d = {
-    log,
-    authentik: { configured: true, groupMembers: async () => [{ uuid: 'stafue-1' }, { uuid: 'kasse-1' }] },
-    push: { sendToAccounts: async (ids, payload) => sent.push({ ids, payload }) },
-    db: { asService: async () => (call++ === 0 ? [{ text: 'Zeltkauf', amount_cents: 123_456 }] : [{ authentik_group: 'g' }]) },
-  }
-  await handleNotification({ type: 'ledger_pending', entry_id: 'e', organization_id: 'o', by: 'kasse-1' }, d)
-  assert.deepEqual(sent[0].ids, ['stafue-1'])
-  assert.equal(sent[0].payload.title, 'Buchung wartet auf Freigabe')
-  assert.match(sent[0].payload.body, /Zeltkauf \(1\.234,56\s€\)/)
-  assert.equal(sent[0].payload.url, '/kassenbuch')
+test('channels: the defaults, the stored choices, the master switch', () => {
+  assert.deepEqual(channelsFor({}, 'tasks'), { push: true, mail: true })
+  assert.deepEqual(channelsFor({}, 'feed'), { push: true, mail: false }, 'no feed mails unless chosen')
+  assert.deepEqual(channelsFor({ 'mail:feed': true, 'push:feed': false }, 'feed'), { push: false, mail: true })
+  assert.deepEqual(channelsFor({ push: false }, 'hooks'), { push: false, mail: true }, 'the master switch stops pushes only')
+  assert.deepEqual(channelsFor({}, 'test'), { push: true, mail: false }, 'other kinds never go out as a mail')
+  assert.deepEqual(channelsFor({ push: false }, 'test'), { push: false, mail: false })
+  assert.equal(DEFAULTS.mail.announcement, false)
 })
 
-test('the decision on a booking goes back to who submitted it, with the reason', async () => {
-  const sent = []
-  const d = { log, push: { sendToAccounts: async (ids, payload) => sent.push({ ids, payload }) }, db: { asService: async () => [{ text: 'Zeltkauf', reject_note: 'Beleg fehlt' }] } }
-  await handleNotification({ type: 'ledger_decided', entry_id: 'e', decision: 'rejected', to: 'kasse-1' }, d)
-  assert.deepEqual(sent[0].ids, ['kasse-1'])
-  assert.equal(sent[0].payload.title, 'Buchung zurückgewiesen')
-  assert.equal(sent[0].payload.body, 'Zeltkauf: Beleg fehlt')
-  await handleNotification({ type: 'ledger_decided', entry_id: 'e', decision: 'approved', to: 'kasse-1' }, d)
-  assert.equal(sent[1].payload.title, 'Buchung freigegeben')
+test('one notification, then push and mail as each login chose', async () => {
+  const subs = [{ id: 's1', account_id: 'a', endpoint: 'https://push.example/a', p256dh: 'k', auth: 'z' }, { id: 's2', account_id: 'b', endpoint: 'https://push.example/b', p256dh: 'k', auth: 'z' }]
+  const { db, queries } = pushDb({ accounts: ['a', 'b'], subs, prefs: { a: { 'mail:hooks': false }, b: { 'push:hooks': false } } })
+  const pushed = []
+  const mails = []
+  const mailers = { forOrg: async org => ({ sendOne: async m => mails.push({ org, ...m }) }) }
+  const push = createPush({ ...webpush.generateVAPIDKeys(), db, log, send: async sub => pushed.push(sub.endpoint), mailers, publicUrl: 'https://sms.example.org/' })
+  const result = await push.deliver(['a', 'b'], { title: 'Neue Fundsache: Jacke', body: 'Von Lea S.', url: '/fundsachen?id=f1', topic: 'hook' }, 'hooks', { org: 'org' })
+  assert.deepEqual(result, { stored: 2, pushed: 1, mailed: 1 })
+  assert.equal(queries.filter(q => q.text.includes('insert into public.notifications')).length, 1, 'stored once for both')
+  assert.deepEqual(pushed, ['https://push.example/a'], 'b switched off pushes for hooks')
+  assert.equal(mails.length, 1)
+  assert.equal(mails[0].to, 'b@example.org', 'a switched off mails for hooks')
+  assert.equal(mails[0].org, 'org')
+  assert.equal(mails[0].subject, 'Neue Fundsache: Jacke')
+  assert.match(mails[0].text, /https:\/\/sms\.example\.org\/fundsachen\?id=f1/)
+  assert.match(mails[0].text, /https:\/\/sms\.example\.org\/konto/)
+  assert.equal(mails[0].from.address, 'sms@example.org')
 })
 
-test('a claim moves on: the next person to act is told, the claimant hears the result', async () => {
-  const sent = []
-  const d = {
-    log,
-    authentik: { configured: true, groupMembers: async () => [{ uuid: 'kasse-1' }, { uuid: 'helper-1' }] },
-    push: { sendToAccounts: async (ids, payload) => sent.push({ ids, payload }) },
-    db: { asService: async fn => fn(async strings => (strings.join('?').includes('from public.ledger_claims') ? [{ title: 'Zeltheringe', claimant_name: 'Helfer', status_note: 'Kein Beleg' }] : [{ authentik_group: 'g' }])) },
-  }
-  const event = status => ({ type: 'ledger_claim', claim_id: 'c', status, organization_id: 'o', to: 'helper-1', by: 'someone' })
-  await handleNotification(event('submitted'), d)
-  assert.deepEqual(sent[0].ids, ['kasse-1'], 'the claimant is not told about their own claim')
-  assert.equal(sent[0].payload.title, 'Neue Auslage zur Prüfung')
-  await handleNotification(event('rejected'), d)
-  assert.deepEqual(sent[1].ids, ['helper-1'])
-  assert.equal(sent[1].payload.body, 'Zeltheringe: Kein Beleg')
-  await handleNotification(event('paid'), d)
-  assert.equal(sent[2].payload.title, 'Deine Auslage ist erstattet')
+test('no sender, no mail; the notification is stored anyway', async () => {
+  const { db } = pushDb({ accounts: ['a'], sender: null })
+  const mailers = { forOrg: async () => ({ sendOne: async () => assert.fail('no mail without a sender') }) }
+  const push = createPush({ db, log, mailers })
+  assert.deepEqual(await push.deliver(['a'], { title: 'T' }, 'tasks'), { stored: 1, pushed: 0, mailed: 0 })
+})
+
+test('the mail text: the notification, the link, where to change it', () => {
+  const text = notificationMailText({ title: 'T', body: 'Zeile', url: '/x' }, 'https://sms.example.org')
+  const [first, second] = text.split('\n\n', 2)
+  assert.equal(first, 'Zeile')
+  assert.equal(second, 'https://sms.example.org/x')
+  assert.match(text, /Mein Konto/)
 })

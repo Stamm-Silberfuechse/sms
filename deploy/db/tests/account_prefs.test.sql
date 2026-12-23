@@ -31,7 +31,7 @@ select is((select count(*)::int from app.mail_recipient_rows(pg_temp.id('mail'))
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-0000000000d1", "role": "authenticated", "sms": {"roles": {}}}', true);
-insert into account_preferences (account_id, key, enabled) values ('00000000-0000-4000-8000-0000000000d1', 'feed', false);
+insert into account_preferences (account_id, key, enabled) values ('00000000-0000-4000-8000-0000000000d1', 'push:feed', false);
 select is((select count(*)::int from account_preferences), 1, 'a login stores its own preference');
 select throws_ok($$insert into account_preferences (account_id, key, enabled) values ('00000000-0000-4000-8000-0000000000d1', 'bogus', false)$$, '23514', null, 'only known keys');
 select throws_ok($$insert into account_preferences (account_id, key, enabled) values ('00000000-0000-4000-8000-0000000000d2', 'push', false)$$, '42501', null, 'not for another login');

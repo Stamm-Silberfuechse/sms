@@ -86,6 +86,7 @@ nav:
       - verwaltung/index.md
       - Zugänge und Rollen: verwaltung/zugaenge.md
       - Organisation: verwaltung/organisation.md
+      - Benachrichtigungen: verwaltung/benachrichtigungen.md
       - Datenschutz: verwaltung/datenschutz.md
   - Betrieb:
       - betrieb/index.md
