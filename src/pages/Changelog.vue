@@ -44,6 +44,7 @@
   // outside of production (there it is what dev and beta have beyond the last release).
   import type { ChangelogSection } from '@/utils/changelog'
   import { computed, onBeforeUnmount, onMounted } from 'vue'
+  import PageTitle from '@/components/PageTitle.vue'
   import { useConfig } from '@/config'
   import { currentSection, itemParts, parseChangelog } from '@/utils/changelog'
   import { appVersion, versionLabel } from '@/utils/version'
