@@ -7,13 +7,17 @@
         <button
           v-for="i in row.indices"
           :key="photos[i]!.id"
-          :aria-label="photos[i]!.caption || `Foto ${i + 1}`"
+          :aria-label="photos[i]!.caption || `${isVideo(photos[i]!) ? 'Video' : 'Foto'} ${i + 1}`"
           :class="['tile', { selected: selection?.has(photos[i]!.id) }]"
           :style="{ width: `${(aspects[i] ?? 1) * row.height}px` }"
           type="button"
           @click="selecting ? toggle(photos[i]!) : $emit('open', i)"
         >
           <img alt="" decoding="async" loading="lazy" :src="urls[variantPath(photos[i]!.path, 'md')] ?? urls[photos[i]!.thumbnail_path]">
+
+          <span v-if="isVideo(photos[i]!)" class="video-badge" data-test="video-badge">
+            <v-icon icon="mdi-play" size="16" />{{ formatDuration(photos[i]!.duration) }}
+          </span>
 
           <span v-if="badges?.[photos[i]!.id]" class="status" :title="badges[photos[i]!.id]!.title">
             <v-icon :color="badges[photos[i]!.id]!.color" :icon="badges[photos[i]!.id]!.icon" size="18" />
@@ -37,6 +41,7 @@
   import { useDisplay } from 'vuetify'
   import { variantPath } from '@/utils/images'
   import { layoutRows } from '@/utils/photoWall'
+  import { formatDuration, isVideo } from '@/utils/videos'
 
   const props = defineProps<{
     photos: GalleryPhoto[]
@@ -53,7 +58,7 @@
   const width = ref(0)
   let observer: ResizeObserver | undefined
 
-  const aspects = computed(() => props.photos.map(p => p.width && p.height ? p.width / p.height : 1))
+  const aspects = computed(() => props.photos.map(p => p.width && p.height ? p.width / p.height : (isVideo(p) ? 16 / 9 : 1)))
   const dayOf = (p: GalleryPhoto) => p.taken_at ? format(parseISO(p.taken_at), 'yyyy-MM-dd') : ''
   const multiDay = computed(() => new Set(props.photos.map(p => dayOf(p))).size > 1)
   const breaks = computed(() => props.photos.map((p, i) => multiDay.value && i > 0 && dayOf(p) !== dayOf(props.photos[i - 1]!)))
@@ -108,4 +113,19 @@
   padding: 1px 4px;
 }
 .check { position: absolute; top: 4px; right: 4px; filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.6)); }
+.video-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 2px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
+}
 </style>

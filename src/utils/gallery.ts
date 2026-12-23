@@ -1,7 +1,11 @@
 // Galleries: one per event (created with the first photo), photos in bucket "gallery".
 import type { Gallery, GalleryPhoto, Permission } from '@/types/db'
+import { useConfig } from '@/config'
+import { accessToken } from '@/plugins/auth'
 import { supabase } from '@/plugins/supabase'
 import { PHOTO_MEDIUM, photoMeta, resizeImage, resizeWithSize, variantPath } from './images'
+import { tusUpload } from './tus'
+import { MAX_VIDEO_BYTES, videoMeta, videoPoster, videoType } from './videos'
 
 /** the event's gallery, created if missing */
 export async function galleryForEvent (organizationId: string, event: { id: string, title: string }): Promise<Gallery> {
@@ -56,6 +60,88 @@ export async function uploadPhoto (gallery: Pick<Gallery, 'id' | 'organization_i
   }).select('*').single()
   if (error) {
     await supabase.storage.from('gallery').remove([`${base}.jpg`, `${base}-thumb.jpg`, variantPath(`${base}.jpg`, 'md')])
+    throw error
+  }
+  return data as GalleryPhoto
+}
+
+export interface VideoUploadOptions extends UploadExtra {
+  /** bytes of the video sent so far */
+  onProgress?: (sent: number, total: number) => void
+  signal?: AbortSignal
+}
+
+/** where an unfinished upload of this file into this gallery went (to continue it after a reload) */
+function videoFingerprint (gallery: Pick<Gallery, 'id'>, file: File) {
+  return `${gallery.id}:${file.name}:${file.size}:${file.lastModified}`
+}
+
+function rememberedBase (key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function rememberBase (key: string, base: string | null) {
+  try {
+    if (base === null) {
+      localStorage.removeItem(key)
+    } else {
+      localStorage.setItem(key, base)
+    }
+  } catch {
+    // a reload starts the upload over
+  }
+}
+
+/**
+ * Uploads one video as recorded (no transcoding): poster frames drawn by the browser (480 px thumbnail, 1024 px copy, like a
+ * photo's), then the file itself resumably (tus), then the row. A broken connection waits and continues; picking the same
+ * file again later continues an unfinished upload.
+ */
+export async function uploadVideo (gallery: Pick<Gallery, 'id' | 'organization_id'>, file: File, options: VideoUploadOptions = {}): Promise<GalleryPhoto> {
+  const type = videoType(file)
+  if (!type) {
+    throw new Error(`${file.name}: dieses Videoformat geht nicht (MP4, MOV oder WebM).`)
+  }
+  if (file.size > MAX_VIDEO_BYTES) {
+    throw new Error(`${file.name} ist größer als ${Math.round(MAX_VIDEO_BYTES / 1024 / 1024)} MB. Kürze das Video am Handy und lade es dann hoch.`)
+  }
+  const fingerprint = videoFingerprint(gallery, file)
+  const baseKey = `sms-video-base:${fingerprint}`
+  const base = rememberedBase(baseKey) ?? `${gallery.organization_id}/${gallery.id}/${crypto.randomUUID()}`
+  rememberBase(baseKey, base)
+  const path = `${base}.${type.ext}`
+  const [poster, meta] = await Promise.all([videoPoster(file), videoMeta(file)])
+  // small files: ordinary uploads (again after a reload, so overwriting is fine)
+  for (const [target, blob] of [[`${base}-thumb.jpg`, poster.thumb], [variantPath(path, 'md'), poster.medium]] as const) {
+    const up = await supabase.storage.from('gallery').upload(target, blob, { contentType: 'image/jpeg', upsert: true })
+    if (up.error) {
+      throw up.error
+    }
+  }
+  await tusUpload({
+    endpoint: `${useConfig().supabase.url.replace(/\/$/, '')}/storage/v1/upload/resumable`,
+    file,
+    fingerprint,
+    metadata: { bucketName: 'gallery', objectName: path, contentType: type.mime, cacheControl: '3600' },
+    headers: async () => ({ 'authorization': `Bearer ${await accessToken() ?? ''}`, 'x-upsert': 'true' }),
+    onProgress: options.onProgress,
+    signal: options.signal,
+  })
+  const { data, error } = await supabase.from('gallery_photos').insert({
+    organization_id: gallery.organization_id, gallery_id: gallery.id, kind: 'video', mime_type: type.mime,
+    path, thumbnail_path: `${base}-thumb.jpg`,
+    width: poster.width, height: poster.height, size: file.size, duration: meta.duration ?? poster.duration,
+    taken_at: (meta.takenAt ?? new Date(file.lastModified)).toISOString(), taken_at_source: meta.takenAt ? 'video' : 'file',
+    original_name: file.name.slice(0, 200),
+    photographer_person_id: options.photographerPersonId ?? null, photographer_name: options.photographerName ?? '',
+  }).select('*').single()
+  rememberBase(baseKey, null)
+  if (error) {
+    await supabase.storage.from('gallery').remove([path, `${base}-thumb.jpg`, variantPath(path, 'md')])
     throw error
   }
   return data as GalleryPhoto

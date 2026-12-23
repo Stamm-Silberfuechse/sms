@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Videos in Galerien: Neben „Fotos hochladen“ lädst du Videos (MP4, MOV, WebM, bis 500 MB) unverändert hoch. Bricht die Verbindung ab, geht der Upload von selbst weiter; wählst du dasselbe Video später noch einmal, wird nur der Rest hochgeladen. Aufnahmezeit und Länge kommen aus der Datei, das Vorschaubild vom Anfang des Videos. Videos laufen in der Galerie und in öffentlichen Galerien und folgen denselben Regeln wie Fotos: Personen markieren (auf dem Vorschaubild), Freigabe und Fotoerlaubnis entscheiden, was öffentlich ist. (#4)
+
 - Änderungen: Die Seite reicht jetzt bis zu den Anfängen des SMS zurück, jede Version hat eine kurze Überschrift, und die Nummern aus der Zeit vor dem Umzug führen ins Archiv. Im Browser-Tab steht „Änderungen“. (#62)
 
 ## 2026.12.23+10 – 23.12.2026 · Profilbild als Avatar, alte Google-Termine

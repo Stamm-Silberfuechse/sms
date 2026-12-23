@@ -15,6 +15,7 @@
         <v-spacer />
 
         <v-btn
+          v-if="!currentIsVideo"
           aria-label="Verkleinern"
           :disabled="!zoomed"
           icon="mdi-magnify-minus-outline"
@@ -23,6 +24,7 @@
         />
 
         <v-btn
+          v-if="!currentIsVideo"
           aria-label="Vergrößern"
           :disabled="scale >= 6"
           icon="mdi-magnify-plus-outline"
@@ -63,15 +65,32 @@
       <!-- swiping changes the photo only while it isn't zoomed (then it drags the photo) -->
       <v-window v-model="index" class="stage" :show-arrows="photos.length > 1 && !mobile && !zoomed ? 'hover' : false" :touch="!zoomed">
         <v-window-item v-for="(p, i) in photos" :key="p.id" :value="i">
+          <!-- a video plays as recorded (range requests let it start and seek without loading everything) -->
+          <div v-if="i === index && isVideo(p)" class="frame">
+            <video
+              v-if="urls[p.path]"
+              :key="urls[p.path]"
+              class="video"
+              controls
+              data-test="lightbox-video"
+              playsinline
+              :poster="urls[picturePath(p)] ?? urls[p.thumbnail_path]"
+              preload="metadata"
+              :src="urls[p.path]"
+            />
+
+            <img v-else alt="" :src="urls[picturePath(p)] ?? urls[p.thumbnail_path]">
+          </div>
+
           <ZoomableImage
-            v-if="i === index"
+            v-else-if="i === index"
             ref="zoomers"
             v-model:scale="scale"
             :src="urls[p.path] ?? urls[p.thumbnail_path] ?? ''"
           />
 
           <div v-else-if="Math.abs(i - index) <= 1" class="frame">
-            <img alt="" :src="urls[p.path] ?? urls[p.thumbnail_path]">
+            <img alt="" :src="urls[picturePath(p)] ?? urls[p.thumbnail_path]">
           </div>
         </v-window-item>
       </v-window>
@@ -79,7 +98,7 @@
       <div v-if="current?.caption || current?.photographer_name || people?.[current?.id ?? '']" class="caption">
         <div v-if="current?.caption">{{ current.caption }}</div>
 
-        <div v-if="current?.photographer_name" class="text-body-small">Foto: {{ current.photographer_name }}</div>
+        <div v-if="current?.photographer_name" class="text-body-small">{{ currentIsVideo ? 'Video' : 'Foto' }}: {{ current.photographer_name }}</div>
 
         <div v-if="people?.[current!.id]" class="text-body-small people">
           <v-icon icon="mdi-account-multiple-outline" size="16" /> {{ people[current!.id] }}
@@ -94,6 +113,7 @@
   import { computed, nextTick, ref, watch } from 'vue'
   import { useDisplay } from 'vuetify'
   import { formatDateTime } from '@/utils/format'
+  import { isVideo, picturePath } from '@/utils/videos'
   import PhotoInfo from './PhotoInfo.vue'
   import ZoomableImage from './ZoomableImage.vue'
 
@@ -118,6 +138,7 @@
   const zoomed = computed(() => scale.value > 1)
 
   const current = computed(() => props.photos[index.value])
+  const currentIsVideo = computed(() => !!current.value && isVideo(current.value))
 
   function go (step: number) {
     const n = props.photos.length
@@ -134,9 +155,16 @@
     if (!isOpen) {
       return
     }
+    // a video's neighbours show its poster frame; the video itself is signed only when it is the current one
     const near = [index.value - 1, index.value, index.value + 1]
-      .map(i => props.photos[i]?.path)
-      .filter((p): p is string => !!p && !props.urls[p])
+      .flatMap(i => {
+        const p = props.photos[i]
+        if (!p) {
+          return []
+        }
+        return isVideo(p) ? [picturePath(p), ...(i === index.value ? [p.path] : [])] : [p.path]
+      })
+      .filter(p => !props.urls[p])
     if (near.length > 0) {
       emit('need', near)
     }
@@ -183,10 +211,15 @@
   justify-content: center;
 }
 
-.frame img {
+.frame img,
+.frame .video {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+
+.frame .video {
+  background: #000;
 }
 
 .people {
