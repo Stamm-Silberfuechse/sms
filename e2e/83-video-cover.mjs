@@ -3,10 +3,10 @@
 import fs from 'node:fs'
 import { chromium } from 'playwright'
 import { accounts, apiCall, APP, check, dialog, finish, rest, restWrite, shot, signIn } from './lib.mjs'
-import { CLIP_H264 } from './video-clip-h264.mjs'
+import { CLIP_HEVC } from './video-clip-hevc.mjs'
 
 fs.mkdirSync('/w/photos', { recursive: true })
-fs.writeFileSync('/w/photos/clip-h264.mp4', Buffer.from(CLIP_H264, 'base64'))
+fs.writeFileSync('/w/photos/clip-hevc.mp4', Buffer.from(CLIP_HEVC, 'base64'))
 
 const browser = await chromium.launch()
 const { page, errors } = await signIn(browser, accounts.stafue)
@@ -15,19 +15,21 @@ const [event] = await restWrite(page, 'POST', 'events', {
   organization_id: org.id, title: 'E2E Cover', starts_at: new Date(Date.now() - 864e5).toISOString(),
 })
 // what the tile shows: its picture's size and a fingerprint of its bytes
-const tilePicture = () => page.locator(':is(.photo-grid, .wall) .tile img').first().evaluate(async img => {
-  const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer())
-  let hash = 0
-  for (const b of bytes) {
-    hash = (hash * 31 + b) | 0
-  }
-  return { width: img.naturalWidth, height: img.naturalHeight, hash, src: img.src }
-})
+function tilePicture () {
+  return page.locator(':is(.photo-grid, .wall) .tile img').first().evaluate(async img => {
+    const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer())
+    let hash = 0
+    for (const b of bytes) {
+      hash = (hash * 31 + b) % 1_000_000_007
+    }
+    return { width: img.naturalWidth, height: img.naturalHeight, hash }
+  })
+}
 
 console.log('1. A video the browser cannot decode gets its poster from the server')
 await page.goto(`${APP}/termine/${event.id}`)
 await page.getByText('Noch keine Fotos.').waitFor({ timeout: 15_000 })
-await page.locator('[data-test=video-input]').setInputFiles('/w/photos/clip-h264.mp4')
+await page.locator('[data-test=video-input]').setInputFiles('/w/photos/clip-hevc.mp4')
 await dialog(page).getByRole('button', { name: 'Hochladen' }).click()
 await page.getByText('Video hochgeladen').waitFor({ timeout: 60_000 })
 const [gallery] = await rest(page, `galleries?event_id=eq.${event.id}&select=id`)
