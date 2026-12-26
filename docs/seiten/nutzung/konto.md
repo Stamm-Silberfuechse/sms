@@ -36,6 +36,7 @@ Unter **Mein Konto** findest du:
 - **Für mich / Als Haushalt:** was du für dich und was du für deinen Haushalt siehst und bearbeitest.
 - **Benachrichtigungen:** Alles landet in deinem Benachrichtigungs-Center (die Glocke). Je Art (Aufgaben für dich, Rückmeldungen an
   dich, von der Verwaltung eingerichtet, Live-Feed, Ankündigungen) wählst du, ob es zusätzlich als Push und/oder als E-Mail kommt.
+  Push ist anfangs an, E-Mail anfangs überall aus.
   Der Hauptschalter „Mitteilungen aufs Handy“ stellt alle Pushes ab. Dazu die Abmeldung vom Newsletter.
 - **Datenauskunft:** alle Daten, die über dich (und deine Kinder) gespeichert sind, zum Herunterladen.
 - **Verlauf:** deine Gruppen, Termine und Halstücher über die Jahre.

@@ -16,7 +16,7 @@ export const NOTIFICATION_KINDS: Array<{ key: NotificationKind, title: string, h
 /** on while the login chose nothing */
 export const CHANNEL_DEFAULTS: Record<Channel, Record<NotificationKind, boolean>> = {
   push: { tasks: true, personal: true, hooks: true, feed: true, announcement: true },
-  mail: { tasks: true, personal: true, hooks: true, feed: false, announcement: false },
+  mail: { tasks: false, personal: false, hooks: false, feed: false, announcement: false },
 }
 
 export function preferenceKey (channel: Channel, kind: NotificationKind): string {
