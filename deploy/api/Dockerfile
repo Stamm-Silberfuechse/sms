@@ -1,7 +1,7 @@
 # pinned by digest (Dependabot proposes new digests); the packages are updated at every build (apk upgrade)
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
-# SEPA direct debits are built with python-sepaxml (schema-validated), see sepa/sepa_build.py
-RUN apk upgrade --no-cache && apk add --no-cache python3 py3-lxml py3-pip \
+# SEPA direct debits are built with python-sepaxml (schema-validated), see sepa/sepa_build.py; ffmpeg cuts video frames (src/frames.js)
+RUN apk upgrade --no-cache && apk add --no-cache python3 py3-lxml py3-pip ffmpeg \
   && pip install --no-cache-dir --break-system-packages --root-user-action=ignore sepaxml==2.7.0 \
   && apk del py3-pip
 WORKDIR /app

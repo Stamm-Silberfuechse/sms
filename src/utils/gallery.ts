@@ -3,6 +3,7 @@ import type { Gallery, GalleryPhoto, Permission } from '@/types/db'
 import { useConfig } from '@/config'
 import { accessToken } from '@/plugins/auth'
 import { supabase } from '@/plugins/supabase'
+import { api } from './api'
 import { PHOTO_MEDIUM, photoMeta, resizeImage, resizeWithSize, variantPath } from './images'
 import { tusUpload } from './tus'
 import { MAX_VIDEO_BYTES, videoMeta, videoPoster, videoType } from './videos'
@@ -143,6 +144,14 @@ export async function uploadVideo (gallery: Pick<Gallery, 'id' | 'organization_i
   if (error) {
     await supabase.storage.from('gallery').remove([path, `${base}-thumb.jpg`, variantPath(path, 'md')])
     throw error
+  }
+  if (!poster.decoded) {
+    // this browser can't decode the video (e.g. HEVC in Chrome): the server cuts the poster instead of the placeholder (#70)
+    try {
+      return { ...(data as GalleryPhoto), ...await api<Partial<GalleryPhoto>>(`/videos/${(data as GalleryPhoto).id}/poster`, { method: 'POST', body: JSON.stringify({ at: 0.5 }) }) }
+    } catch {
+      // the placeholder stays; the cover can be picked later (Details → Bearbeiten)
+    }
   }
   return data as GalleryPhoto
 }

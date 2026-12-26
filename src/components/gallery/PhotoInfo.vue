@@ -76,10 +76,16 @@
 
     <FormDialog
       v-model="editing"
+      :max-width="isVideo ? 640 : undefined"
       :on-submit="save"
-      title="Foto bearbeiten"
+      :title="isVideo ? 'Video bearbeiten' : 'Foto bearbeiten'"
       @open="reset"
     >
+      <template v-if="isVideo && draft.posterAt !== null">
+        <div class="text-title-small mb-2">Cover</div>
+        <VideoCoverPicker v-model="draft.posterAt" class="mb-4" :photo="photo" />
+      </template>
+
       <div class="form-grid">
         <v-text-field v-model="draft.caption" class="full" label="Bildunterschrift" />
 
@@ -124,11 +130,14 @@
   import { computed, reactive, ref } from 'vue'
   import ChangeHistoryDialog from '@/components/ChangeHistoryDialog.vue'
   import FormDialog from '@/components/FormDialog.vue'
+  import VideoCoverPicker from '@/components/gallery/VideoCoverPicker.vue'
   import { useNotify } from '@/composables/notify'
   import { describeError, supabase } from '@/plugins/supabase'
   import { useSessionStore } from '@/stores/session'
+  import { api } from '@/utils/api'
   import { dateToIso } from '@/utils/format'
-  import { formatSize } from '@/utils/storage'
+  import { variantPath } from '@/utils/images'
+  import { forgetSigned, formatSize } from '@/utils/storage'
   import { formatDuration } from '@/utils/videos'
 
   const SOURCES = { exif: 'laut Kamera', video: 'laut Video', file: 'Dateidatum', manual: 'von Hand' } as const
@@ -148,7 +157,10 @@
   const uploader = ref('')
   const people_ = ref<Array<{ id: string, name: string }>>([])
   const names = ref(new Map<string, string>())
-  const draft = reactive({ caption: '', person: null as string | null, name: '', outsider: false, date: null as Date | null, time: '' })
+  const draft = reactive({ caption: '', person: null as string | null, name: '', outsider: false, date: null as Date | null, time: '', posterAt: null as number | null })
+  // where the cover was when the form opened: only a moved slider makes a new one
+  let posterStart: number | null = null
+  const isVideo = computed(() => props.photo.kind === 'video')
 
   const canEdit = computed(() => session.can('galleries.write') || (!!props.photo.created_by && props.photo.created_by === session.me?.account_id))
   const canHistory = computed(() => session.can('galleries.write') || session.can('faces.read'))
@@ -185,6 +197,8 @@
     const taken = props.photo.taken_at ? parseISO(props.photo.taken_at) : null
     draft.date = taken
     draft.time = taken ? format(taken, 'HH:mm') : ''
+    posterStart = isVideo.value ? props.photo.poster_at ?? Math.min(0.5, (props.photo.duration ?? 1) / 2) : null
+    draft.posterAt = posterStart
     if (people_.value.length === 0) {
       const { data } = await supabase.from('persons').select('id, first_name, last_name').order('last_name').limit(1000)
       people_.value = (data ?? []).map(p => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }))
@@ -208,6 +222,16 @@
     if (error) {
       notify.error(describeError(error))
       return false
+    }
+    if (isVideo.value && draft.posterAt !== null && draft.posterAt !== posterStart) {
+      try {
+        await api(`/videos/${props.photo.id}/poster`, { method: 'POST', body: JSON.stringify({ at: draft.posterAt }) })
+      } catch (error_) {
+        notify.error(`Das Cover wurde nicht geändert: ${(error_ as Error).message}`)
+        return false
+      }
+      // same file names, new pictures: sign them anew so no browser shows the old cover
+      forgetSigned('gallery', [props.photo.thumbnail_path, variantPath(props.photo.path, 'md')])
     }
     notify.success('Gespeichert')
     emit('changed')

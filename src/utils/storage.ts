@@ -65,6 +65,14 @@ export async function signedUrls (bucket: string, paths: string[]): Promise<Reco
   }))
 }
 
+/** forget the signed URLs of files that were replaced under the same name (a video's new cover): the next request signs anew */
+export function forgetSigned (bucket: string, paths: string[]) {
+  for (const p of paths) {
+    cache.delete(`${bucket}/${p}`)
+    absent.delete(`${bucket}/${p}`)
+  }
+}
+
 /** "Foto (1).JPG" -> "foto-1.jpg": safe object names */
 export function safeFileName (name: string): string {
   const dot = name.lastIndexOf('.')
