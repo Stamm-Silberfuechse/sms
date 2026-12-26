@@ -127,18 +127,18 @@ test('a push carries the id of its notification', async () => {
 })
 
 test('channels: the defaults, the stored choices, the master switch', () => {
-  assert.deepEqual(channelsFor({}, 'tasks'), { push: true, mail: true })
+  assert.deepEqual(channelsFor({}, 'tasks'), { push: true, mail: false }, 'no mails unless chosen (#69)')
   assert.deepEqual(channelsFor({}, 'feed'), { push: true, mail: false }, 'no feed mails unless chosen')
   assert.deepEqual(channelsFor({ 'mail:feed': true, 'push:feed': false }, 'feed'), { push: false, mail: true })
-  assert.deepEqual(channelsFor({ push: false }, 'hooks'), { push: false, mail: true }, 'the master switch stops pushes only')
+  assert.deepEqual(channelsFor({ 'push': false, 'mail:hooks': true }, 'hooks'), { push: false, mail: true }, 'the master switch stops pushes only')
   assert.deepEqual(channelsFor({}, 'test'), { push: true, mail: false }, 'other kinds never go out as a mail')
   assert.deepEqual(channelsFor({ push: false }, 'test'), { push: false, mail: false })
-  assert.equal(DEFAULTS.mail.announcement, false)
+  assert.ok(Object.values(DEFAULTS.mail).every(on => !on), 'every mail is off at first')
 })
 
 test('one notification, then push and mail as each login chose', async () => {
   const subs = [{ id: 's1', account_id: 'a', endpoint: 'https://push.example/a', p256dh: 'k', auth: 'z' }, { id: 's2', account_id: 'b', endpoint: 'https://push.example/b', p256dh: 'k', auth: 'z' }]
-  const { db, queries } = pushDb({ accounts: ['a', 'b'], subs, prefs: { a: { 'mail:hooks': false }, b: { 'push:hooks': false } } })
+  const { db, queries } = pushDb({ accounts: ['a', 'b'], subs, prefs: { a: { 'mail:hooks': false }, b: { 'push:hooks': false, 'mail:hooks': true } } })
   const pushed = []
   const mails = []
   const mailers = { forOrg: async org => ({ sendOne: async m => mails.push({ org, ...m }) }) }
@@ -157,7 +157,7 @@ test('one notification, then push and mail as each login chose', async () => {
 })
 
 test('no sender, no mail; the notification is stored anyway', async () => {
-  const { db } = pushDb({ accounts: ['a'], sender: null })
+  const { db } = pushDb({ accounts: ['a'], sender: null, prefs: { a: { 'mail:tasks': true } } })
   const mailers = { forOrg: async () => ({ sendOne: async () => assert.fail('no mail without a sender') }) }
   const push = createPush({ db, log, mailers })
   assert.deepEqual(await push.deliver(['a'], { title: 'T' }, 'tasks'), { stored: 1, pushed: 0, mailed: 0 })

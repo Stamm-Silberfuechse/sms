@@ -86,7 +86,9 @@ console.log('4. Mein Konto: push and mail per kind')
   await stafue.locator('tr[data-kind="hooks"]').waitFor()
   check(await stafue.locator('tr[data-kind]').count() === 5, 'five kinds of notifications')
   check(await stafue.locator('tr[data-kind="hooks"] [data-channel="mail"]').count() === 1, 'each with a mail switch')
-  check(await stafue.locator('tr[data-kind="feed"] [data-channel="mail"] input').isChecked() === false, 'feed mails are off by default')
+  for (const kind of ['tasks', 'personal', 'hooks', 'feed', 'announcement']) {
+    check(await stafue.locator(`tr[data-kind="${kind}"] [data-channel="mail"] input`).isChecked() === false, `${kind}: mails are off by default (#69)`)
+  }
 }
 
 await restWrite(admin, 'DELETE', `hooks?note=like.${encodeURIComponent('e2e-80*')}`)
