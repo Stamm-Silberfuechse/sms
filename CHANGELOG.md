@@ -1,6 +1,8 @@
 # Änderungen
 
-## Unveröffentlicht · Videos im Feed, Cover, Hooks für alles
+## Unveröffentlicht
+
+## 2026.12.26+5 – 26.12.2026 · Videos im Feed, Cover, Hooks für alles
 
 - Live-Feed: Beiträge können jetzt auch Videos enthalten (Knopf „Video“). Im Beitrag zeigt ein Abspielzeichen mit der Länge das Video, in der großen Ansicht läuft es; wie die Fotos landet es auch in der Galerie des Termins. (#71)
 
