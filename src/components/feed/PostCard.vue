@@ -57,12 +57,17 @@
       <button
         v-for="(p, i) in photos.slice(0, layout.shown)"
         :key="p.id"
-        :aria-label="p.caption || `Foto ${i + 1}`"
+        :aria-label="p.caption || `${isVideo(p) ? 'Video' : 'Foto'} ${i + 1}`"
         class="post__photo"
         type="button"
         @click="openAt(i)"
       >
         <img alt="" loading="lazy" :src="urls[p.thumbnail_path]">
+
+        <span v-if="isVideo(p)" class="post__video" data-test="feed-video-badge">
+          <v-icon icon="mdi-play" size="16" />{{ formatDuration(p.duration) }}
+        </span>
+
         <span v-if="layout.more > 0 && i === layout.shown - 1" class="post__more">+{{ layout.more }}</span>
       </button>
     </div>
@@ -110,6 +115,7 @@
   import { supabase } from '@/plugins/supabase'
   import { photoLayout } from '@/utils/feed'
   import { linkify } from '@/utils/text'
+  import { formatDuration, isVideo } from '@/utils/videos'
 
   const props = defineProps<{
     post: EventPost
@@ -166,6 +172,21 @@
 .post__photos--trio .post__photo:first-child { grid-row: 1 / 3; }
 .post__photos--quad { grid-template-columns: 1fr 1fr; }
 .post__photos--quad .post__photo { aspect-ratio: 4 / 3; }
+.post__video {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 2px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
+}
 .post__more {
   position: absolute;
   inset: 0;

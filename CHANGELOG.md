@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Live-Feed: Beiträge können jetzt auch Videos enthalten (Knopf „Video“). Im Beitrag zeigt ein Abspielzeichen mit der Länge das Video, in der großen Ansicht läuft es; wie die Fotos landet es auch in der Galerie des Termins. (#71)
+
 - Videos: Das Cover eines Videos wählst du jetzt selbst auf der Zeitleiste (Details → Bearbeiten). Kann dein Browser ein Video nicht abspielen (z. B. HEVC vom iPhone), schneidet der Server das Vorschaubild aus dem Video statt eines Platzhalters. (#70)
 
 - Benachrichtigungen für alles: Unter Verwaltung → Benachrichtigungen lassen sich jetzt fast alle Ereignisse wählen (Anmeldungen und Abmeldungen, neue oder geänderte Termine, Registrierungen, Rundmails, Buchungen, Auslagen, Lastschriften, Fotos, Live-Feed, Feedback, Ankündigungen, Dokumente, Mitglieder, Gruppen, Anwesenheit, Auszeichnungen, Fundsachen). Jede Person bekommt pro Ereignis genau eine Benachrichtigung ins Benachrichtigungs-Center, und nur über Dinge, die sie sehen darf. Ob daraus zusätzlich ein Push oder eine E-Mail wird, stellst du in Mein Konto je Art selbst ein; E-Mails sind anfangs überall aus. (#63, #69)
