@@ -357,6 +357,8 @@ export interface GalleryPhoto {
   mime_type?: string
   /** length of a video in seconds */
   duration?: number | null
+  /** where in the video its cover was taken (seconds); null = at upload */
+  poster_at?: number | null
   width: number | null
   height: number | null
   size: number | null

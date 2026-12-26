@@ -190,7 +190,8 @@ services:
         SMS_COMMIT: ${SMS_COMMIT:-}
     image: ${API_IMAGE:-sms-api:dev}
     restart: unless-stopped
-    mem_limit: 128m
+    # ffmpeg cuts video frames (#70): at most two at a time, some 100 MB each for a 4K frame
+    mem_limit: 384m
     depends_on:
       db: { condition: service_healthy }
     ports:

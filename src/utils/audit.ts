@@ -69,7 +69,7 @@ const LABELS: Record<string, Record<string, string>> = {
   },
   gallery_photos: {
     caption: 'Bildunterschrift', camera: 'Kamera', original_name: 'Dateiname',
-    taken_at_source: 'Herkunft der Aufnahmezeit', taken_at: 'Aufgenommen', review: 'Prüfung', path: 'Bild', thumbnail_path: 'Vorschaubild',
+    taken_at_source: 'Herkunft der Aufnahmezeit', taken_at: 'Aufgenommen', review: 'Prüfung', path: 'Bild', thumbnail_path: 'Vorschaubild', poster_at: 'Cover (Stelle im Video, s)',
     width: 'Breite', height: 'Höhe', size: 'Dateigröße', gallery_id: 'Galerie', faces_checked: 'Personen fertig markiert',
     photographer_person_id: 'Fotograf*in', photographer_name: 'Fotograf*in',
   },

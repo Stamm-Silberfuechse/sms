@@ -17,6 +17,7 @@
 //   GET  /api/website/v1/*                data for building the static website, with an API token (routes/website.js)
 //   POST /api/offline/events/:id/bundle   Fahrtenmappe for the direct leaders of an event (routes/offline.js)
 //   GET  /api/public/tiles/:z/:x/:y.png  map tiles without handing visitors' addresses to OpenStreetMap
+//   GET  /api/videos/:id/frame, POST /api/videos/:id/poster   frames of a video and its cover, cut by ffmpeg (routes/videos.js)
 //   GET  /api/health
 import Fastify from 'fastify'
 import { createVerifier } from './auth.js'
@@ -50,6 +51,7 @@ import sensitive from './routes/sensitive.js'
 import statements from './routes/statements.js'
 import storageRoutes from './routes/storage.js'
 import tickets from './routes/tickets.js'
+import videos from './routes/videos.js'
 import website from './routes/website.js'
 import { createSecrets } from './secrets.js'
 import { cleanupStorage } from './storage-cleanup.js'
@@ -175,6 +177,7 @@ await app.register(website, { db })
 await app.register(hooks, { db, push, mailers, authentik, publicUrl, log: app.log })
 await app.register(geo, { geocoderUrl: env.GEOCODER_URL || undefined, userAgent: `SMS member platform (${publicUrl})` })
 await app.register(publicRoutes, { db, storageUrl, serviceKey, publicUrl })
+await app.register(videos, { db, storageUrl, serviceKey })
 await app.register(registrations, { db, mailers, verify, vault, publicUrl, storageUrl, serviceKey })
 await app.register(sensitive, { db, vault, authentik })
 await app.register(offline, { db, vault, storageUrl, serviceKey })
