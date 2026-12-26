@@ -71,6 +71,11 @@ console.log('2b. A post with a video (#71)')
   await page.keyboard.press('Escape')
   const videos = await rest(page, `gallery_photos?gallery_id=eq.${gallery.id}&kind=eq.video&select=id,post_id`)
   check(videos.length === 1 && !!videos[0].post_id, 'the video is in the event\'s gallery and belongs to the post')
+  // the rest of this spec reads one post
+  await restWrite(page, 'DELETE', `event_posts?id=eq.${videos[0].post_id}`)
+  await restWrite(page, 'DELETE', `gallery_photos?id=eq.${videos[0].id}`)
+  await page.reload()
+  await page.locator('[data-test=feed-post]').first().waitFor({ timeout: 15_000 })
 }
 
 console.log('3. The family reads and likes')
