@@ -13,7 +13,7 @@ import { textToHtml } from './mail.js'
 export const KINDS = ['tasks', 'personal', 'hooks', 'feed', 'announcement']
 export const DEFAULTS = {
   push: { tasks: true, personal: true, hooks: true, feed: true, announcement: true },
-  mail: { tasks: true, personal: true, hooks: true, feed: false, announcement: false },
+  mail: { tasks: false, personal: false, hooks: false, feed: false, announcement: false },
 }
 
 /**

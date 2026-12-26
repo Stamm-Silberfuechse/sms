@@ -64,7 +64,7 @@ describe('notification choices', () => {
   it('reads the stored choice or the default', () => {
     expect(preferenceKey('mail', 'feed')).toBe('mail:feed')
     expect(channelOn({}, 'mail', 'feed')).toBe(false)
-    expect(channelOn({}, 'mail', 'tasks')).toBe(true)
+    expect(channelOn({}, 'mail', 'tasks')).toBe(false)
     expect(channelOn({ 'mail:feed': true }, 'mail', 'feed')).toBe(true)
     expect(channelOn({ 'push:hooks': false }, 'push', 'hooks')).toBe(false)
   })
