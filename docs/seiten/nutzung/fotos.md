@@ -19,8 +19,15 @@ hoch, sobald es wieder geht. Lass die Seite dafür offen. Musstest du die Seite 
 Dann wird nur noch der fehlende Teil hochgeladen.
 
 In der Galerie zeigt ein Abspielzeichen mit der Länge, was ein Video ist; in der großen Ansicht läuft es direkt. Kann dein
-Browser ein Video nicht abspielen (manche Geräte z. B. kein HEVC vom iPhone), bekommt es ein neutrales Vorschaubild und lässt
-sich trotzdem herunterladen.
+Browser ein Video nicht abspielen (manche Geräte z. B. kein HEVC vom iPhone), schneidet der Server das Vorschaubild aus dem
+Video; herunterladen lässt es sich immer.
+
+### Cover wählen
+
+Das Cover (Vorschaubild in Galerie, Live-Feed und als Titelbild eines Termins) wählst du selbst: Video öffnen → **Details** →
+**Bearbeiten**. Über einer Zeitleiste mit acht Bildern aus dem Video steht groß das gewählte Bild; ziehe den Regler oder tippe auf
+ein Bild der Zeitleiste und speichere. Das geht für jedes Video, auch wenn dein Browser es nicht abspielen kann, denn die Bilder
+schneidet der Server. Ändern dürfen das Galerie-Verantwortliche und wer das Video hochgeladen hat.
 
 ## Personen auf Fotos
 
