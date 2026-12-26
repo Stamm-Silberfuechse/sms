@@ -25,5 +25,6 @@ Wer ohne Mitgliedschaft teilnimmt, kann aus der Anmeldung heraus **als Mitglied 
 ## Nach dem Termin
 
 - **Fahrtenbericht:** Leitungen schreiben einen Bericht; er kann öffentlich gemacht werden.
-- **Live-Feed:** Bei längeren Fahrten gibt es einen Feed mit Beiträgen und Fotos für Teilnehmende und ihre Familien.
+- **Live-Feed:** Bei längeren Fahrten gibt es einen Feed mit Beiträgen, Fotos und Videos für Teilnehmende und ihre Familien.
+  Videos (bis 500 MB) lädt der Feed wie in der Galerie hoch: Bricht die Verbindung ab, geht es beim nächsten „Posten“ dort weiter.
 - **Halstücher:** Bei Terminen mit Stufen werden Halstücher und Abzeichen vergeben.

@@ -208,7 +208,7 @@
   }
 
   async function remove (p: EventPost) {
-    if (!await confirm({ title: 'Beitrag löschen?', text: 'Die Fotos bleiben in der Galerie des Termins.' })) {
+    if (!await confirm({ title: 'Beitrag löschen?', text: 'Fotos und Videos bleiben in der Galerie des Termins.' })) {
       return
     }
     const { error } = await supabase.from('event_posts').delete().eq('id', p.id)

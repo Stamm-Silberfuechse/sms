@@ -1,8 +1,9 @@
-// Live feed: switched on in the event dialog, posts with photos by the Stammesführung, read and liked by the family
+// Live feed: switched on in the event dialog, posts with photos and videos (#71) by the Stammesführung, read and liked by the family
 // of a child in the event's group (subscribed automatically), invisible to everybody else.
 import fs from 'node:fs'
 import { chromium } from 'playwright'
 import { accounts, APP, check, dialog, finish, rest, restWrite, shot, signIn } from './lib.mjs'
+import { CLIP_MP4 } from './video-clip.mjs'
 
 const browser = await chromium.launch()
 const { page, errors } = await signIn(browser, accounts.stafue)
@@ -24,6 +25,7 @@ for (const [i, color] of ['#37474f', '#bf360c'].entries()) {
   }, [color, i])
   fs.writeFileSync(`/w/photos/feed${i + 1}.jpg`, Buffer.from(b64, 'base64'))
 }
+fs.writeFileSync('/w/photos/feed-clip.mp4', Buffer.from(CLIP_MP4, 'base64'))
 const [event] = await restWrite(page, 'POST', 'events', {
   organization_id: org.id, title: 'E2E Großfahrt', starts_at: new Date(Date.now() - 864e5).toISOString(), ends_at: new Date(Date.now() + 3 * 864e5).toISOString(),
 })
@@ -42,7 +44,7 @@ console.log('2. A post with two photos')
 await page.getByRole('link', { name: 'Zum Feed' }).click()
 await page.getByLabel('Was ist heute passiert?').waitFor({ timeout: 15_000 })
 await page.getByLabel('Was ist heute passiert?').fill('Angekommen am Lagerplatz! https://example.org/karte')
-await page.locator('input[type=file]').setInputFiles(['/w/photos/feed1.jpg', '/w/photos/feed2.jpg'])
+await page.locator('input[type=file][accept="image/*"]').setInputFiles(['/w/photos/feed1.jpg', '/w/photos/feed2.jpg'])
 await page.getByRole('button', { name: 'Posten' }).click()
 await page.locator('[data-test=feed-post]').first().waitFor({ timeout: 60_000 })
 await page.locator('.post__photo img').nth(1).waitFor({ timeout: 30_000 })
@@ -52,6 +54,24 @@ const [gallery] = await rest(page, `galleries?event_id=eq.${event.id}&select=id`
 const attached = await rest(page, `gallery_photos?gallery_id=eq.${gallery.id}&select=id,post_id`)
 check(attached.length === 2 && attached.every(p => p.post_id), 'the photos are in the event\'s gallery and belong to the post')
 await shot(page, 'feed-writer')
+
+console.log('2b. A post with a video (#71)')
+{
+  await page.getByLabel('Was ist heute passiert?').fill('Das Lagerfeuer als Video')
+  await page.locator('[data-test=feed-video-input]').setInputFiles('/w/photos/feed-clip.mp4')
+  await page.locator('.chosen__item video').waitFor()
+  check(true, 'the chosen video shows in the composer')
+  await page.getByRole('button', { name: 'Posten' }).click()
+  const badge = page.locator('[data-test=feed-post]').filter({ hasText: 'Das Lagerfeuer als Video' }).locator('[data-test=feed-video-badge]')
+  await badge.waitFor({ timeout: 60_000 })
+  check((await badge.innerText()).includes('0:02'), 'the post shows the video with a play sign and its length')
+  await badge.locator('xpath=..').click()
+  await page.waitForFunction(() => document.querySelector('[data-test=lightbox-video]')?.readyState >= 1, null, { timeout: 20_000 })
+  check(true, 'it plays in the large view')
+  await page.keyboard.press('Escape')
+  const videos = await rest(page, `gallery_photos?gallery_id=eq.${gallery.id}&kind=eq.video&select=id,post_id`)
+  check(videos.length === 1 && !!videos[0].post_id, 'the video is in the event\'s gallery and belongs to the post')
+}
 
 console.log('3. The family reads and likes')
 {
