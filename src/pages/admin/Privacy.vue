@@ -48,7 +48,7 @@
             <v-form ref="legalForm" class="d-flex flex-column ga-2" @submit.prevent="save('legal')">
               <v-text-field
                 v-model="settings.policy_url"
-                hint="Wird bei Anmeldungen, öffentlichen Galerien und in der App verlinkt"
+                hint="Wird auf der Anmeldeseite, bei Anmeldungen zu Fahrten, öffentlichen Galerien, in „Mein Konto“ und den Einstellungen verlinkt"
                 label="Datenschutzhinweise (Adresse)"
                 persistent-hint
                 placeholder="https://…"
@@ -56,6 +56,11 @@
               />
 
               <v-text-field v-model="settings.imprint_url" label="Impressum (Adresse)" placeholder="https://…" :rules="[url]" />
+
+              <p class="text-body-small text-medium-emphasis">
+                Vorlagen für beide Seiten liegen im Repository unter <code>docs/impressum.html</code> und <code>docs/datenschutz.html</code>; die Doku
+                veröffentlicht sie unter <code>/impressum.html</code> und <code>/datenschutz.html</code>.
+              </p>
 
               <v-text-field
                 v-model="settings.contact"

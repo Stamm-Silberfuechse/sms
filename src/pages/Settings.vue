@@ -69,6 +69,37 @@
         </v-card-text>
       </v-card>
 
+      <!-- imprint and privacy notice of the organization (Verwaltung → Datenschutz), #89 -->
+      <v-card
+        v-if="legal.policy_url || legal.imprint_url"
+        key="legal"
+        data-test="legal"
+        title="Rechtliches"
+        variant="flat"
+      >
+        <v-list density="compact">
+          <v-list-item
+            v-if="legal.imprint_url"
+            append-icon="mdi-open-in-new"
+            :href="legal.imprint_url"
+            prepend-icon="mdi-card-account-details-outline"
+            rel="noopener"
+            target="_blank"
+            title="Impressum"
+          />
+
+          <v-list-item
+            v-if="legal.policy_url"
+            append-icon="mdi-open-in-new"
+            :href="legal.policy_url"
+            prepend-icon="mdi-shield-account-outline"
+            rel="noopener"
+            target="_blank"
+            title="Datenschutzerklärung"
+          />
+        </v-list>
+      </v-card>
+
       <!-- which installation and versions: for the administration -->
       <VersionCard v-if="session.can('org.admin') || session.me?.platform_admin" key="version" />
     </MasonryGrid>
@@ -76,7 +107,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { onMounted, ref } from 'vue'
+  import { computed, onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { useTheme } from 'vuetify'
   import MasonryGrid from '@/components/MasonryGrid.vue'
@@ -93,6 +124,7 @@
   const theme = useTheme()
   const router = useRouter()
   const onboarding = useOnboarding()
+  const legal = computed(() => session.org?.settings?.privacy ?? {})
 
   // the tour starts on the overview
   async function repeatTour () {
