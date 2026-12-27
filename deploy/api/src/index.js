@@ -32,6 +32,7 @@ import { createPush, listenForNotifications, notifyRegistrations } from './push.
 import account from './routes/account.js'
 import admin from './routes/admin.js'
 import announcements from './routes/announcements.js'
+import bankImport from './routes/bank-import.js'
 import claims from './routes/claims.js'
 import documents from './routes/documents.js'
 import finance from './routes/finance.js'
@@ -185,6 +186,7 @@ await app.register(documents, { db, vault, storageUrl, serviceKey })
 await app.register(receipts, { db, vault, storageUrl, serviceKey })
 await app.register(claims, { db, vault })
 await app.register(statements, { db, vault, storageUrl, serviceKey })
+await app.register(bankImport, { db, vault })
 await app.register(ledgerExport, { db, vault, storageUrl, serviceKey })
 await app.register(ledgerReport, { db, vault, storageUrl, serviceKey })
 

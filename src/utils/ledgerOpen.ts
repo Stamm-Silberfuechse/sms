@@ -33,6 +33,10 @@ const DEFINITIONS: Array<Omit<OpenPoint, 'count'>> = [
     hint: 'Auszüge, bei denen noch nicht bestätigt ist, dass die Buchungen vollständig sind.', query: { tab: 'statements' },
   },
   {
+    key: 'bank_lines_open', title: 'Importierte Umsätze offen', icon: 'mdi-bank-transfer', color: 'primary',
+    hint: 'Umsätze aus dem Bankimport, die noch keiner Buchung zugeordnet und nicht ignoriert sind.', query: { tab: 'bank' },
+  },
+  {
     key: 'claims_open', title: 'Offene Erstattungen', icon: 'mdi-cash-refund', color: 'warning',
     hint: 'Eingereichte Auslagen, die noch geprüft, freigegeben oder erstattet werden müssen.', query: { tab: 'claims' },
   },
