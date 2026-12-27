@@ -1,0 +1,132 @@
+# Builds the release package of a tag (#5) on a GitHub runner (not the VPS: no secrets, no data there) and attaches it to the release:
+#   - image ghcr.io/stamm-silberfuechse/sms-api:<version with - instead of +> (and :latest for a normal release), with provenance and SBOM
+#   - sms-<version>.tar.gz + .sha256: compose stack with the image pinned by digest, migrations, the built app, tools (deploy/release/)
+#   - sms-update, the installer (also inside the package), so `releases/latest/download/sms-update` always works
+# Called by the Release workflow after tagging; by hand for an existing tag: gh workflow run publish.yml -f tag=v2026.12.26+5
+# The packaging scripts come from the ref the workflow runs on (main), the sources from the tag.
+name: Publish
+run-name: Publish ${{ inputs.tag }}
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v2026.12.26+5)
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.actor == 'jomichaelis'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # attach the files to the release
+      packages: write # push the image
+      id-token: write # sign the provenance attestations
+      attestations: write
+    env:
+      TAG: ${{ inputs.tag }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/sms-api
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Version
+        id: v
+        run: |
+          case "$TAG" in v[0-9]*+[0-9]*) ;; *) echo "not a release tag: $TAG" >&2; exit 1 ;; esac
+          VERSION=${TAG#v}
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$(echo "$VERSION" | tr + -)" >> "$GITHUB_OUTPUT"
+          echo "image=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          PRE=$(gh release view "$TAG" -R "${{ github.repository }}" --json isPrerelease --jq .isPrerelease)
+          echo "prerelease=$PRE" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          path: src
+          persist-credentials: false
+      - name: Commit
+        id: c
+        run: echo "commit=$(git -C src rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Image sms-api
+        id: api
+        uses: docker/build-push-action@v6
+        with:
+          context: src/deploy/api
+          push: true
+          pull: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            SMS_VERSION=${{ steps.v.outputs.version }}
+            SMS_COMMIT=${{ steps.c.outputs.commit }}
+          tags: |
+            ${{ steps.v.outputs.image }}:${{ steps.v.outputs.image_tag }}
+            ${{ steps.v.outputs.prerelease == 'false' && format('{0}:latest', steps.v.outputs.image) || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.c.outputs.commit }}
+            org.opencontainers.image.licenses=EUPL-1.2
+            org.opencontainers.image.title=sms-api
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.v.outputs.image }}
+          subject-digest: ${{ steps.api.outputs.digest }}
+          push-to-registry: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: App
+        working-directory: src
+        env:
+          SMS_VERSION: ${{ steps.v.outputs.version }}
+          SMS_COMMIT: ${{ steps.c.outputs.commit }}
+        run: |
+          yarn install --frozen-lockfile --non-interactive --silent
+          yarn -s build
+          rm -f dist/config.json
+
+      - name: Package
+        run: |
+          python3 tools/deploy/release/package.py --src src --app src/dist --version "${{ steps.v.outputs.version }}" \
+            --api-image "${{ steps.v.outputs.image }}:${{ steps.v.outputs.image_tag }}@${{ steps.api.outputs.digest }}" --out out
+          cp tools/deploy/release/sms-update out/sms-update
+          # the stack must be valid for Compose (placeholders for the required variables)
+          mkdir check && tar -xzf out/sms-*.tar.gz -C check
+          grep -oE '\$\{[A-Z0-9_]+:\?' check/sms/compose.yaml | sed -E 's/^\$\{([A-Z0-9_]+):\?$/\1=x/' | sort -u > check/sms/.env
+          docker compose --project-directory check/sms config --quiet
+          docker compose --project-directory check/sms config --images
+          ls -l out
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: out/sms-*.tar.gz
+      - name: Attach to the release
+        run: |
+          gh release upload "$TAG" out/sms-*.tar.gz out/sms-*.tar.gz.sha256 out/sms-update --clobber -R "${{ github.repository }}"
+          {
+            echo "### ${TAG}"
+            echo "- image \`${{ steps.v.outputs.image }}:${{ steps.v.outputs.image_tag }}@${{ steps.api.outputs.digest }}\`"
+            echo "- package $(ls out/sms-*.tar.gz | xargs -n1 basename)"
+          } >> "$GITHUB_STEP_SUMMARY"

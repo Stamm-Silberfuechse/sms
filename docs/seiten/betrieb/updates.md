@@ -6,7 +6,28 @@ Versionen heißen `<Jahr>.<Monat>.<Tag>+<n>` (z. B. `2026.12.22+3`); App und Ser
 Änderungen jeder Version stehen im [Änderungsprotokoll](https://github.com/Stamm-Silberfuechse/sms/blob/main/CHANGELOG.md) und in
 der App unter **Änderungen**.
 
-## Update einspielen
+## Update einer Installation aus einem Release-Paket
+
+```sh
+./sms-update status                 # installierte und neueste Version
+./sms-update update                 # auf die neueste Version
+./sms-update update 2026.12.27+1    # eine bestimmte Version
+./sms-update rollback               # zurück zur Version vor dem letzten Update
+```
+
+`sms-update update` macht der Reihe nach:
+
+1. lädt das Paket und prüft die Prüfsumme; eine ältere Version als die installierte lehnt es ab,
+2. sichert die Datenbank nach `backups/` (die letzten zehn bleiben),
+3. ersetzt die Dateien des Pakets; `.env`, `sms.config.yaml` und `secrets/` bleiben unberührt, fehlende Schlüssel in `.env` werden ergänzt,
+4. holt die Images, startet die Dienste neu, spielt die Migrationen ein und stellt verschlüsselte Werte auf das aktuelle Format um,
+5. veröffentlicht die App und prüft, ob sms-api in der neuen Version antwortet.
+
+Schlägt ein Schritt fehl, laufen wieder die Dateien und Dienste der alten Version, und das Skript nennt den Befehl, mit dem
+sich die Sicherung einspielen lässt. Auch `rollback` setzt die Datenbank nie von selbst zurück; neue Migrationen sind so
+gebaut, dass die vorige Version mit ihnen weiterläuft.
+
+## Update einer Installation aus einem Git-Checkout
 
 ```sh
 cd deploy && ./update.sh            # neuester Stand des Zweigs
@@ -26,7 +47,7 @@ cd deploy && ./update.sh v2026.12.22+3   # eine bestimmte Version
 
 Zu sichern sind:
 
-- `deploy/` mit `.env` und `sms.config.yaml` (stehen in keinem Repository),
+- `deploy/` (bzw. das Verzeichnis der Installation) mit `.env` und `sms.config.yaml` (stehen in keinem Repository), bei einer Installation aus einem Paket auch `backups/`,
 - ein Dump der Datenbank (`pg_dumpall`),
 - die Dateien (Volume des Speichers, falls lokal).
 

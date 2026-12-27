@@ -27,6 +27,8 @@ echo '== changelog'
 docker run --rm -v "$REPO":/w -w /w/scripts -e HOME=/tmp -u "$(id -u):$(id -g)" python:3.12-slim python3 -B -m unittest -q test_changelog_release
 echo '== Content-Security-Policy'
 docker run --rm -v "$REPO":/w -w /w/deploy -e HOME=/tmp -u "$(id -u):$(id -g)" python:3.12-slim python3 -B -m unittest -q test_csp
+echo '== release package and installer'
+docker run --rm -v "$REPO":/w -w /w/deploy/release -e HOME=/tmp -u "$(id -u):$(id -g)" python:3.12-slim python3 -B -m unittest -q test_release
 echo '== type check'
 node_run 'yarn -s type-check'
 echo '== Vitest'

@@ -2,6 +2,7 @@
 # CHANGELOG.md must have entries under "Unveröffentlicht". The workflow turns that section into the section of the new version in a
 # commit of its own on main ("Changelog <version>", the one allowed direct push to main), checks that commit, tags it with its version
 # (v<year>.<month>.<day>+<iteration>, scripts/version.sh) and creates the GitHub release with the changelog section as notes.
+# Then the workflow "Publish" (on a GitHub runner) attaches the release package, the installer and the sms-api image (#5).
 # It does not deploy anything: use the workflow "Deploy" with the tag afterwards.
 name: Release
 on:
@@ -24,6 +25,8 @@ jobs:
     # only the owner cuts releases
     if: github.actor == 'jomichaelis'
     runs-on: [self-hosted, sms]
+    outputs:
+      tag: v${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,3 +74,14 @@ jobs:
             ${{ inputs.prerelease && '--prerelease' || '' }}
           echo "### $TAG" >> "$GITHUB_STEP_SUMMARY"
           echo "Deploy with: \`gh workflow run deploy.yml -f target=beta -f ref=$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
