@@ -34,8 +34,10 @@ async function setSwitch (on) {
     await sw.click({ force: true })
     check((await sw.isChecked()) === on, `the switch is ${on ? 'on' : 'off'}`)
   }
+  // the request itself, not a text that may already be on the page: the next registration must see the new setting
+  const saved = page.waitForResponse(r => r.url().includes('/rest/v1/organizations') && r.request().method() === 'PATCH', { timeout: 10_000 })
   await page.getByRole('button', { name: 'Speichern' }).first().click()
-  await page.getByText('Gespeichert').first().waitFor({ timeout: 10_000 })
+  check((await saved).ok(), `the setting is saved (${on ? 'on' : 'off'})`)
 }
 
 console.log('1. On (default): a signature is required')
