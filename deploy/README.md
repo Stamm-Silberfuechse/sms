@@ -26,6 +26,11 @@ Caddy  /rest/v1 ─▶ PostgREST ─┐
 Left out on purpose: GoTrue, the Kong/Envoy gateway (the reverse proxy routes the three paths,
 see below), Studio, analytics/Logflare, imgproxy, edge functions. Idle footprint ≈ 400 MB.
 
+**Logs (#88, data protection):** every service logs through `x-logging` (json-file, 3 × 10 MB, overwritten continuously; recreating a
+container deletes its logs). sms-api writes a request as method, path without the query string and the client address shortened to its
+network (IPv4 /24, IPv6 /48; `api/src/logging.js`), never headers, port or body. The privacy notice (`docs/datenschutz.html` 4.1) says so;
+change both together.
+
 ## Setup
 
 1. **Authentik:** an OAuth2/OIDC provider + application `sms-dev` (see `authentik/blueprints/sms-dev-oidc.yaml`

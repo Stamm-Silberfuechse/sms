@@ -27,6 +27,7 @@ import { createDb } from './db.js'
 import { HttpError } from './errors.js'
 import { createFlows } from './flows.js'
 import { createGateway } from './gateway.js'
+import { loggerOptions } from './logging.js'
 import { createMailers } from './mailers.js'
 import { createPush, listenForNotifications, notifyRegistrations } from './push.js'
 import account from './routes/account.js'
@@ -91,7 +92,7 @@ const flows = createFlows({
   registrationFlow: env.AUTHENTIK_REGISTRATION_FLOW || 'enrollment-approval',
 })
 
-const app = Fastify({ logger: { level: env.LOG_LEVEL ?? 'info' }, trustProxy: true })
+const app = Fastify({ logger: loggerOptions(env.LOG_LEVEL ?? 'info'), trustProxy: true })
 
 // every /api route except health needs a valid Authentik token
 app.addHook('onRequest', async (req, reply) => {
