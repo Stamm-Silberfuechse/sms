@@ -10,7 +10,6 @@
     [E-Mail der Stammesführung]          Kontakt des Verantwortlichen
     [Ansprechperson Datenschutz]         Name und E-Mail (Verwaltung → Datenschutz → Ansprechperson)
     [Anbieter des Backup-Speichers]      wo die verschlüsselten Sicherungen liegen (Name, Sitz), mit AV-Vertrag
-    [14 Tage]                            Aufbewahrung der technischen Protokolle von sms-api: erst wahr, wenn eine Log-Rotation eingerichtet ist
   Prüfen, wenn sich die Einstellungen ändern: Löschfristen in Abschnitt 6 = Verwaltung → Datenschutz (hier die Voreinstellungen);
   Google Kalender (4.14) und Anmelden mit Google (4.2) nur, solange sie eingeschaltet sind.
 
@@ -127,8 +126,11 @@
     <h3 id="besuch">4.1 Aufruf der Seiten und technische Protokolle</h3>
     <p>Wenn du eine Seite des SMS aufrufst, verarbeitet unser Server technisch notwendige Daten: IP-Adresse, Zeitpunkt, aufgerufene
       Adresse, Statuscode und Browserangaben. Ohne sie lässt sich die Seite nicht ausliefern. Unser Webserver schreibt darüber kein
-      Zugriffsprotokoll. Der Anwendungsdienst des SMS (sms-api) protokolliert seine Anfragen (u.&nbsp;a. IP-Adresse, Zeitpunkt, Pfad),
-      aber nie den Inhalt, um Fehler und Angriffe erkennen zu können. Diese Protokolle löschen wir nach <span class="ph">[14 Tage]</span>.</p>
+      Zugriffsprotokoll. Der Anwendungsdienst des SMS (sms-api) protokolliert seine Anfragen, um Fehler und
+      Angriffe erkennen zu können, aber nur mit Methode, Pfad (ohne Suchparameter) und gekürzter IP-Adresse: Wir entfernen den letzten Teil
+      (bei IPv4 das letzte Byte, bei IPv6 alles nach den ersten 48 Bit), sodass sie nicht mehr auf dich zurückführt. Inhalte, Kopfzeilen und
+      Cookies stehen nicht im Protokoll. Die Protokolle sind in der Größe begrenzt, werden laufend überschrieben und spätestens bei der
+      nächsten Aktualisierung des SMS gelöscht.</p>
     <ul class="facts">
       <li><b>Rechtsgrundlage:</b> Art. 6 Abs. 1 lit. f DSGVO; berechtigtes Interesse: sicherer und stabiler Betrieb.</li>
     </ul>
@@ -357,7 +359,7 @@
           <tr><td>Beiträge, SEPA-Dateien, Kassenbuch und Belege</td><td>10 Jahre nach Ende des Jahres (§ 147 AO), nach dem Löschen einer Person ohne ihren Namen</td></tr>
           <tr><td>Aktivitätsprotokoll</td><td>1 Jahr</td></tr>
           <tr><td>Anmeldeereignisse im Anmeldedienst</td><td>365 Tage</td></tr>
-          <tr><td>Technische Protokolle von sms-api</td><td><span class="ph">[14 Tage]</span></td></tr>
+          <tr><td>Technische Protokolle von sms-api (nur gekürzte IP-Adresse)</td><td>laufend überschrieben (höchstens 30 MB), spätestens bei der nächsten Aktualisierung</td></tr>
           <tr><td>Sicherungen</td><td>bis zu 12 Monate</td></tr>
           <tr><td>Login (Konto im Anmeldedienst)</td><td>nach dem Austritt sieht ein Login nach 3 Monaten nichts mehr; das Konto selbst löschen wir auf Wunsch und mit dem Löschen der Person</td></tr>
           <tr><td>Rundmails, Feedback, Fotos, Beiträge</td><td>solange das Mitglied dabei ist bzw. der Stamm sie für seine Chronik braucht; auf Wunsch früher</td></tr>
