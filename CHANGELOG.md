@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Mein Konto und andere Seiten: Bereiche ohne Inhalt (z. B. Feedback, Website-Zustimmung, Fahrtenmappen) hinterlassen keine Lücken mehr. (#82)
+
 - Kassenbuch, Bankimport: Unter Konten → Bankimport liest du Umsätze aus dem Online-Banking ein (CSV, CAMT.053, MT940). Schon importierte Zeilen werden erkannt. Jede Zeile verknüpfst du mit einer passenden Buchung, legst sie als Entwurf an oder ignorierst sie. Für Zahlungseingänge schlägt das SMS offene Beiträge und Teilnahmegebühren vor, und der Kontostand aus der Datei wird mit dem Kassenbuch abgeglichen. (#18)
 
 - Installation aus Releases: Jedes Release bringt jetzt ein fertiges Paket mit (Compose-Stack, Migrationen, gebaute App) und das sms-api-Image auf GitHub. Auf einem Server richtet `sms-update install` damit eine neue Installation ein; `sms-update update` aktualisiert mit Sicherung, Migrationen und Prüfung und fällt bei einem Fehler von selbst auf die alte Version zurück. (#5)

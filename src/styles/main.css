@@ -22,6 +22,12 @@
   align-content: start;
 }
 
+/* a grid column whose card decided not to render (v-if: nothing to show) holds only a comment node; without this it still
+   takes a row and adds the grid gap, so empty sections leave holes (#82). :empty ignores comments. */
+.v-col:empty {
+  display: none;
+}
+
 /* forms: one column on phones, two from 600px; .full spans both; consistent gaps everywhere */
 .form-grid {
   display: grid;
