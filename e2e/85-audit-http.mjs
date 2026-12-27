@@ -1,10 +1,10 @@
 // Nachprüfung des Audits über HTTP mit echten Wegwerf-Logins (#11): was das Audit nur in der Datenbank nachstellen konnte.
 //   T-02  eine Login-E-Mail, die zufällig bei einem Mitglied eingetragen ist, verknüpft nichts
-//   T-12  falsche Passwörter im Flow-Runner der App werden gezählt und gesperrt; S-5: wie oft Authentik selbst raten lässt (nur berichtet)
+//   T-12  falsche Passwörter im Flow-Runner der App werden gezählt und gesperrt; S-5: Authentik sperrt ein Login nach fünf Fehlversuchen 15 Minuten
 //   T-07  das Speicherziel stellt nur eine Plattform-Administration ein, nicht die Administration einer Organisation
 //   T-30  Realtime mit Login: ein Elternteil bekommt Änderungen der eigenen Familie, nicht die einer anderen
 //   IDOR  fremde Datensätze über REST und sms-api, gefälschte und fremde Token
-// Alles Geänderte wird zurückgesetzt; die Fehlversuche zählen gegen das Konto "helper" (nur 68-ledger-claims nutzt es, als Einreicherin).
+// Alles Geänderte wird zurückgesetzt; die Fehlversuche zählen gegen die Konten "helper" und "nobody" (accounts.py cleanup löscht die Sperre).
 import { chromium } from 'playwright'
 import { accounts, APP, AUTH, check, finish, rest, restWrite, signIn } from './lib.mjs'
 
@@ -69,40 +69,40 @@ console.log('2. T-12: wrong passwords in the app\'s flow runner')
   await page.context().close()
 }
 
-console.log('2b. S-5: Authentik\'s own login flow')
+console.log('2b. S-5: Authentik locks a login after five wrong passwords (blueprint login-reputation-gate.yaml)')
 {
-  // a small cookie jar for the flow executor
-  const jar = new Map()
-  const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
-  const flow = `${AUTH}/api/v3/flows/executor/default-authentication-flow/?query=`
-  async function ak (body) {
-    const res = await fetch(flow, {
-      method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', ...(jar.size > 0 ? { cookie: cookie() } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-      redirect: 'manual',
-    })
-    for (const c of res.headers.getSetCookie?.() ?? []) {
-      const [pair] = c.split(';')
-      const i = pair.indexOf('=')
-      jar.set(pair.slice(0, i), pair.slice(i + 1))
+  // one run per attempt, each with its own cookie jar: the lock has to hold across runs
+  async function attempt (password) {
+    const jar = new Map()
+    const flow = `${AUTH}/api/v3/flows/executor/default-authentication-flow/?query=`
+    async function ak (body) {
+      const res = await fetch(flow, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json', ...(jar.size > 0 ? { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        redirect: 'manual',
+      })
+      for (const c of res.headers.getSetCookie?.() ?? []) {
+        const [pair] = c.split(';')
+        const i = pair.indexOf('=')
+        jar.set(pair.slice(0, i), pair.slice(i + 1))
+      }
+      return res.status === 302 ? ak() : res.json()
     }
-    if (res.status === 302) {
-      return ak()
+    await ak()
+    const c = await ak({ component: 'ak-stage-identification', uid_field: accounts.nobody.email })
+    if (c.component !== 'ak-stage-password') {
+      return c.component
     }
-    return res.json()
+    const after = await ak({ component: 'ak-stage-password', password })
+    return after.component === 'ak-stage-password' ? 'wrong' : after.component
   }
-  await ak()
-  let c = await ak({ component: 'ak-stage-identification', uid_field: accounts.pruefer.email })
-  check(c.component === 'ak-stage-password', 'Authentik asks for the password', c.component)
-  let tries = 0
-  while (tries < 10 && c.component === 'ak-stage-password') {
-    c = await ak({ component: 'ak-stage-password', password: `falsch-${tries}` })
-    tries++
+  const results = []
+  for (let i = 0; i < 7; i++) {
+    results.push(await attempt(`falsch-${i}`))
   }
-  // Authentik's password stage ("failed_attempts_before_cancel: 5") did not end the run reliably on 2026-12-27, and nothing blocks a login
-  // across runs (no reputation policy): a finding of #11 for Authentik, not for the app. Reported, not failed, until a reputation policy is bound.
-  console.log(`  i Authentik: ${tries} wrong passwords in one run, then ${c.component}${c.component === 'ak-stage-password' ? ' (no limit per run)' : ''}`)
+  check(results.slice(0, 5).every(r => r === 'wrong') && results.at(-1) === 'ak-stage-access-denied', 'after five wrong passwords the next runs are refused', results.join(','))
+  check(await attempt(accounts.nobody.password) === 'ak-stage-access-denied', 'and so is the right password, while the lock lasts')
 }
 
 // ------------------------------------------------------------------------------------------------

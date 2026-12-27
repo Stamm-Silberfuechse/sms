@@ -155,6 +155,11 @@ def cleanup():
     for u in ak('GET', '/core/users/?' + urllib.parse.urlencode({'search': 'sms-e2e-', 'page_size': 100}))['results']:
         if u['email'].startswith('sms-e2e-') and u['email'].endswith('@example.invalid'):
             ak('DELETE', f'/core/users/{u["pk"]}/')
+    # failed sign-ins of the test logins (Authentik locks a login for 15 minutes after five, blueprint login-reputation-gate.yaml)
+    scores = ak('GET', '/policies/reputation/scores/?' + urllib.parse.urlencode({'search': 'sms-e2e-', 'page_size': 200}))
+    for r in scores['results']:
+        if r['identifier'].startswith('sms-e2e-') and r['identifier'].endswith('@example.invalid'):
+            ak('DELETE', f'/policies/reputation/scores/{r["pk"]}/')
     for i in ak('GET', '/stages/invitation/invitations/?page_size=200')['results']:
         if (i.get('fixed_data') or {}).get('email', '').startswith('sms-e2e-'):
             ak('DELETE', f'/stages/invitation/invitations/{i["pk"]}/')
