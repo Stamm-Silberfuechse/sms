@@ -1,5 +1,5 @@
 <template>
-  <v-container class="fill-height d-flex align-center justify-center">
+  <v-container class="fill-height d-flex flex-column align-center justify-center">
     <v-card class="pa-6 text-center" elevation="8" max-width="400" width="100%">
       <v-img
         v-if="logo"
@@ -40,15 +40,21 @@
         <router-link class="text-primary" :to="{ name: 'recover' }">Passwort vergessen?</router-link>
       </div>
     </v-card>
+
+    <PrivacyLinks :imprint-url="legal.imprint_url" on-primary :privacy-url="legal.privacy_url" />
   </v-container>
 </template>
 
 <script lang="ts" setup>
   import { ref } from 'vue'
   import { useRoute } from 'vue-router'
+  import PrivacyLinks from '@/components/PrivacyLinks.vue'
+  import { usePublicInfo } from '@/composables/publicInfo'
   import { useConfig } from '@/config'
   import { justLoggedOut, login } from '@/plugins/auth'
   import { stageBadge } from '@/utils/stage'
+
+  const legal = usePublicInfo()
 
   const config = useConfig()
   const badge = stageBadge(config.deployment?.stage)

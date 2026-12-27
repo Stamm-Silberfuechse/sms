@@ -1,5 +1,5 @@
 <template>
-  <v-container class="fill-height d-flex align-center justify-center">
+  <v-container class="fill-height d-flex flex-column align-center justify-center">
     <v-card class="pa-6" elevation="8" max-width="440" width="100%">
       <v-img
         v-if="logo"
@@ -59,6 +59,8 @@
         <router-link class="text-primary" :to="{ name: 'login' }">Zurück zur Anmeldung</router-link>
       </div>
     </v-card>
+
+    <PrivacyLinks :imprint-url="legal.imprint_url" on-primary :privacy-url="legal.privacy_url" />
   </v-container>
 </template>
 
@@ -68,10 +70,14 @@
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import FlowRunner from '@/components/flow/FlowRunner.vue'
+  import PrivacyLinks from '@/components/PrivacyLinks.vue'
+  import { usePublicInfo } from '@/composables/publicInfo'
   import { googleUrl, useConfig } from '@/config'
   import { login } from '@/plugins/auth'
   import { ApiError } from '@/utils/api'
   import { publicFlows } from '@/utils/flows'
+
+  const legal = usePublicInfo()
 
   const props = defineProps<{ flow: PublicFlow }>()
   const route = useRoute()

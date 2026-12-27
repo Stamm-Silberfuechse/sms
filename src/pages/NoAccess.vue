@@ -28,15 +28,18 @@
         <v-btn prepend-icon="mdi-logout" variant="text" @click="logout">Abmelden</v-btn>
       </v-card-actions>
     </v-card>
+
+    <PrivacyLinks :imprint-url="legal.imprint_url" :privacy-url="legal.privacy_url" />
   </v-container>
 </template>
 
 <script lang="ts" setup>
-  import { computed, onMounted, ref } from 'vue'
+  import { computed, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
+  import PrivacyLinks from '@/components/PrivacyLinks.vue'
+  import { usePublicInfo } from '@/composables/publicInfo'
   import { logout } from '@/plugins/auth'
   import { useSessionStore } from '@/stores/session'
-  import { api } from '@/utils/api'
 
   const session = useSessionStore()
   const route = useRoute()
@@ -44,7 +47,12 @@
   const reason = computed(() => route.query.reason)
   // a login that belongs to no member and has no role
   const unlinked = computed(() => !session.org && reason.value !== 'error')
-  const info = ref<{ organization: string | null, contact: string | null }>({ organization: null, contact: null })
+  // organization, contact and the legal links, without a token (also when the login belongs to no organization)
+  const info = usePublicInfo()
+  const legal = computed(() => {
+    const own = session.org?.settings?.privacy
+    return own ? { privacy_url: own.policy_url || null, imprint_url: own.imprint_url || null } : info.value
+  })
   const checking = ref(false)
 
   const title = computed(() => {
@@ -60,12 +68,6 @@
     return session.org
       ? 'Für diese Seite fehlt dir die Berechtigung.'
       : `Sag der Stammesführung${info.value.organization ? ` (${info.value.organization})` : ''} Bescheid, mit welcher E-Mail-Adresse du dich angemeldet hast. Sobald dein Login einem Mitglied zugeordnet ist, siehst du hier alles Weitere.`
-  })
-
-  onMounted(async () => {
-    if (unlinked.value) {
-      info.value = await api<typeof info.value>('/public/info').catch(() => info.value)
-    }
   })
 
   async function recheck () {

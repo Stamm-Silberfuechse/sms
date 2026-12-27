@@ -8,11 +8,18 @@ import { createSigner } from '../signer.js'
 export default async function publicRoutes (app, { db, storageUrl, serviceKey, publicUrl }) {
   const sign = createSigner({ storageUrl, serviceKey, publicUrl })
 
-  // for the page "your login isn't linked to a member yet": whom to ask, when the installation has exactly one organization
+  // for pages without a login or organization (the page "your login isn't linked to a member yet", the login page, #89): whom to ask and
+  // the addresses of the privacy notice and imprint, when the installation has exactly one organization
   app.get('/api/public/info', async () => {
     const orgs = await db.asService(tx => tx`
-      select name, nullif(settings -> 'privacy' ->> 'contact', '') as contact from public.organizations limit 2`)
-    return orgs.length === 1 ? { organization: orgs[0].name, contact: orgs[0].contact } : { organization: null, contact: null }
+      select name, nullif(settings -> 'privacy' ->> 'contact', '') as contact,
+             nullif(settings -> 'privacy' ->> 'policy_url', '') as privacy_url, nullif(settings -> 'privacy' ->> 'imprint_url', '') as imprint_url
+      from public.organizations limit 2`)
+    if (orgs.length !== 1) {
+      return { organization: null, contact: null, privacy_url: null, imprint_url: null }
+    }
+    const [o] = orgs
+    return { organization: o.name, contact: o.contact, privacy_url: o.privacy_url, imprint_url: o.imprint_url }
   })
 
   app.get('/api/public/galleries/:slug', async (req, reply) => {

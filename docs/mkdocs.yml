@@ -7,7 +7,9 @@ repo_url: https://github.com/Stamm-Silberfuechse/sms
 repo_name: Stamm-Silberfuechse/sms
 edit_uri: edit/main/docs/seiten/
 docs_dir: seiten
-copyright: SMS ist freie Software unter der EUPL-1.2
+copyright: >-
+  SMS ist freie Software unter der EUPL-1.2 ·
+  <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a>
 
 theme:
   name: material
