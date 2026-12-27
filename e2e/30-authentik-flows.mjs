@@ -37,7 +37,9 @@ console.log('1. The page has the entries itself, the dialog asks for the passwor
 {
   await page.goto(`${APP}/konto`)
   await page.getByText('Name und E-Mail-Adresse ändern').waitFor()
-  check(await page.locator('a[href*="/if/flow/"], a[href*="auth."]').count() === 0, 'no link leaves the app')
+  // the only way to Authentik left on the page is linking a Google account (#42: that has to happen at Authentik)
+  const leaving = await page.locator('a[href*="/if/flow/"], a[href*="auth."]').evaluateAll(as => as.map(a => a.getAttribute('href')).filter(h => !h.includes('/source/oauth/')))
+  check(leaving.length === 0, 'no link leaves the app (except linking Google)', leaving.join(' '))
   await page.getByText('Name und E-Mail-Adresse ändern').click()
   const d = dialog(page)
   await d.getByText('Bitte bestätige dich').waitFor()

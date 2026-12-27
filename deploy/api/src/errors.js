@@ -5,8 +5,13 @@ export class HttpError extends Error {
   }
 }
 
-/** throws 403 unless the user (claims) has the permission in the organization */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** throws 403 unless the user (claims) has the permission in the organization (400 without a valid organization id, not a database error) */
 export async function requirePermission (db, claims, organizationId, ...permissions) {
+  if (typeof organizationId !== 'string' || !UUID.test(organizationId)) {
+    throw new HttpError(400, 'Ungültige Anfrage: die Organisation fehlt.')
+  }
   const allowed = await db.asUser(claims, async tx => {
     for (const p of permissions) {
       const [{ ok }] = await tx`select app.can(${organizationId}::uuid, ${p}) as ok`

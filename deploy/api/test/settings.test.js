@@ -62,12 +62,12 @@ async function setup ({ allowed = true } = {}) {
 
 test('the password is stored encrypted, never returned, and never logged', async () => {
   const { app, events, stored, secrets } = await setup()
-  const save = body => app.inject({ method: 'PUT', url: '/api/admin/mail-settings', payload: { org: 'o', host: 'smtp.example.org', port: 587, ...body } })
+  const save = body => app.inject({ method: 'PUT', url: '/api/admin/mail-settings', payload: { org: '11111111-1111-4111-8111-111111111111', host: 'smtp.example.org', port: 587, ...body } })
   const res = await save({ username: 'u', password: 'geheim', dry_run: false })
   assert.equal(res.statusCode, 200)
   assert.equal(res.json().has_password, true)
   assert.ok(!res.body.includes('geheim') && !res.body.includes(stored().password_enc))
-  assert.equal(secrets.decrypt(stored().password_enc, 'smtp|o'), 'geheim')
+  assert.equal(secrets.decrypt(stored().password_enc, 'smtp|11111111-1111-4111-8111-111111111111'), 'geheim')
   assert.ok(!JSON.stringify(events).includes('geheim'))
   assert.equal(events[0][2], 'update')
   assert.equal(events[0][5].password.new, 'neu gesetzt')
@@ -83,7 +83,7 @@ test('the password is stored encrypted, never returned, and never logged', async
 
 test('only org.admin reads or changes the mail server', async () => {
   const { app, stored } = await setup({ allowed: false })
-  assert.equal((await app.inject({ method: 'GET', url: '/api/admin/mail-settings?org=o' })).statusCode, 403)
-  assert.equal((await app.inject({ method: 'PUT', url: '/api/admin/mail-settings', payload: { org: 'o', host: 'x' } })).statusCode, 403)
+  assert.equal((await app.inject({ method: 'GET', url: '/api/admin/mail-settings?org=11111111-1111-4111-8111-111111111111' })).statusCode, 403)
+  assert.equal((await app.inject({ method: 'PUT', url: '/api/admin/mail-settings', payload: { org: '11111111-1111-4111-8111-111111111111', host: 'x' } })).statusCode, 403)
   assert.equal(stored(), null)
 })
