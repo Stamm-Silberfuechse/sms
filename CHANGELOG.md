@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Datenschutz: Technische Protokolle enthalten nur noch gekürzte IP-Adressen und keine Suchparameter, und sie werden laufend überschrieben (höchstens 30 MB je Dienst). (#88)
+
 ## 2026.12.27+7 – 27.12.2026 · Bankimport, Installation aus Releases
 
 - Mein Konto und andere Seiten: Bereiche ohne Inhalt (z. B. Feedback, Website-Zustimmung, Fahrtenmappen) hinterlassen keine Lücken mehr. (#82)

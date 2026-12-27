@@ -44,7 +44,7 @@ class ComposeTest(unittest.TestCase):
         for line in COMPOSE.splitlines():
             if line.strip().startswith('image:') and 'API_IMAGE' not in line:
                 self.assertIn(line, out)
-        self.assertIn('    restart: unless-stopped\n    # ffmpeg', out)
+        self.assertIn('    restart: unless-stopped\n    logging: *logging\n    # ffmpeg', out)
 
     def test_refuses_unknown_compose(self):
         with self.assertRaises(ValueError):

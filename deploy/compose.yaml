@@ -17,6 +17,14 @@
 # (DB_PORT, REST_PORT, ...) and API_IMAGE in its .env, see README "Several installations on one host"
 name: ${COMPOSE_PROJECT_NAME:-sms-dev}
 
+# Container logs (#88, data protection): capped at 3 x 10 MB per service and overwritten continuously (Docker's default keeps them
+# without limit until the container is recreated). sms-api logs requests only with a shortened client address (src/logging.js).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 x-db-env: &db-env
   POSTGRES_HOST: db
   POSTGRES_PORT: 5432
@@ -26,6 +34,7 @@ services:
   db:
     image: supabase/postgres:17.12.0.010
     restart: unless-stopped
+    logging: *logging
     mem_limit: 1g
     ports:
       - "127.0.0.1:${DB_PORT:-54322}:5432"
@@ -62,6 +71,7 @@ services:
   rest:
     image: postgrest/postgrest:v16.8
     restart: unless-stopped
+    logging: *logging
     mem_limit: 192m
     depends_on:
       db: { condition: service_healthy }
@@ -82,6 +92,7 @@ services:
   realtime:
     image: supabase/realtime:v2.192.3
     restart: unless-stopped
+    logging: *logging
     mem_limit: 512m
     depends_on:
       db: { condition: service_healthy }
@@ -119,6 +130,7 @@ services:
   storage:
     image: supabase/storage-api:v1.112.8
     restart: unless-stopped
+    logging: *logging
     mem_limit: 256m
     depends_on:
       db: { condition: service_healthy }
@@ -166,6 +178,7 @@ services:
     image: rclone/rclone:1.76.1
     profiles: [gateway]
     restart: unless-stopped
+    logging: *logging
     mem_limit: 256m
     entrypoint: ["rclone"]
     command: >-
@@ -190,6 +203,7 @@ services:
         SMS_COMMIT: ${SMS_COMMIT:-}
     image: ${API_IMAGE:-sms-api:dev}
     restart: unless-stopped
+    logging: *logging
     # ffmpeg cuts video frames (#70): at most two at a time, some 100 MB each for a 4K frame
     mem_limit: 384m
     depends_on:
