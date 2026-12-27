@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## Unveröffentlicht · Bankimport, Installation aus Releases
 
 - Mein Konto und andere Seiten: Bereiche ohne Inhalt (z. B. Feedback, Website-Zustimmung, Fahrtenmappen) hinterlassen keine Lücken mehr. (#82)
 
