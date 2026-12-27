@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Installation aus Releases: Jedes Release bringt jetzt ein fertiges Paket mit (Compose-Stack, Migrationen, gebaute App) und das sms-api-Image auf GitHub. Auf einem Server richtet `sms-update install` damit eine neue Installation ein; `sms-update update` aktualisiert mit Sicherung, Migrationen und Prüfung und fällt bei einem Fehler von selbst auf die alte Version zurück. (#5)
+
 ## 2026.12.26+5 – 26.12.2026 · Videos im Feed, Cover, Hooks für alles
 
 - Live-Feed: Beiträge können jetzt auch Videos enthalten (Knopf „Video“). Im Beitrag zeigt ein Abspielzeichen mit der Länge das Video, in der großen Ansicht läuft es; wie die Fotos landet es auch in der Galerie des Termins. (#71)

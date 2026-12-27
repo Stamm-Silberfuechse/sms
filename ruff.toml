@@ -2,6 +2,8 @@
 line-length = 130
 target-version = "py311"
 extend-exclude = ["node_modules", "dist"]
+# the installer of the release packages is a Python script without the .py ending
+extend-include = ["deploy/release/sms-update"]
 
 [lint]
 # errors, warnings, pyflakes, imports, bugbear, pyupgrade, simplify, comprehensions, return/raise hygiene

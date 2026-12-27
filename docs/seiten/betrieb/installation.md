@@ -4,6 +4,42 @@
     Ein Linux-Server mit Docker und Docker Compose, eine Domain, ein Reverse Proxy mit TLS (z. B. Caddy) und eine
     Authentik-Instanz. Python 3 für die Verwaltungsskripte.
 
+Es gibt zwei Wege: **aus einem Release-Paket** (empfohlen für den Betrieb, auf dem Server wird nichts gebaut) oder aus einem
+**Git-Checkout** (für die Entwicklung, Abschnitte 1 bis 6 weiter unten). Authentik (Abschnitt 2) und der Reverse Proxy
+(Abschnitt 6) sind bei beiden gleich.
+
+## Aus einem Release-Paket
+
+Jedes [Release](https://github.com/Stamm-Silberfuechse/sms/releases) enthält das Paket `sms-<version>.tar.gz` mit Compose-Stack,
+Migrationen, fertiger App und den Verwaltungsskripten. sms-api kommt als Image aus `ghcr.io/stamm-silberfuechse/sms-api`.
+Zusätzlich braucht der Server nur Docker und Python 3 mit PyYAML (Debian: `python3-yaml`).
+
+```sh
+mkdir -p /opt/sms && cd /opt/sms
+curl -fsSLO https://github.com/Stamm-Silberfuechse/sms/releases/latest/download/sms-update
+python3 sms-update install \
+  --issuer https://<authentik>/application/o/<slug>/ \
+  --public-url https://<sms-domain> \
+  --site-dir /srv/sms \
+  --project sms --port-base 8130
+```
+
+`install` prüft die Prüfsumme des Pakets, entpackt es, erzeugt `.env` (wie `generate-env.py`, siehe Abschnitt 3), legt
+`sms.config.yaml` aus dem Beispiel an, startet die Dienste, spielt die Migrationen ein und veröffentlicht die App nach
+`--site-dir`. `--port-base 8130` vergibt die Ports REST 8130, Realtime 8131, Storage 8132, API 8133 und Datenbank 8134.
+
+Danach `sms.config.yaml` anpassen (siehe [Konfiguration](konfiguration.md)) und die Organisation anlegen:
+
+```sh
+AUTHENTIK_ADMIN_TOKEN=… python3 sms-admin.py provision
+docker compose up -d api
+./sms-update app      # App mit der neuen Konfiguration veröffentlichen
+```
+
+Updates: siehe [Updates und Backups](updates.md).
+
+## Aus einem Git-Checkout
+
 ## 1. Code holen
 
 ```sh

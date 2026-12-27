@@ -1,0 +1,507 @@
+#!/usr/bin/env python3
+"""Installs and updates an SMS installation from the release packages on GitHub (#5).
+
+    sms-update status                          installed and newest version, state of the services
+    sms-update install [VERSION] --issuer URL --public-url URL --site-dir DIR [--project NAME] [--port-base N] [--client-id ID]
+                                               a new installation in an empty directory (VERSION: default latest)
+    sms-update update [VERSION]                to a newer version (default latest): backup, services, migrations, app, check
+    sms-update app                             publish the app again (after changing sms.config.yaml)
+    sms-update rollback                        back to the version before the last update (files and services, not the database)
+
+    --dir DIR       the installation (default: the current directory)
+    --file PACKAGE  a downloaded package (sms-<version>.tar.gz with its .sha256 next to it) instead of downloading
+
+Needs Docker with Compose, Python 3.9+ with PyYAML (for sms-admin.py) and access to github.com. Settings stay in .env and
+sms.config.yaml; every other file of the installation belongs to the package and is replaced by an update. Database backups go to
+backups/ (the last ten stay). Nothing secret is printed.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+REPO = os.environ.get('SMS_REPO', 'Stamm-Silberfuechse/sms')
+VERSION_RE = re.compile(r'^(\d{4})\.(\d{1,2})\.(\d{1,2})[+-](\d+)$')
+# what the package owns and an update replaces completely (other files of the package are overwritten one by one)
+OWNED_DIRS = ('app', 'db', 'authentik')
+# never touched by an update
+KEEP = ('.env', 'sms.config.yaml', 'secrets', 'backups', '.releases')
+STATE = '.releases/state.json'
+USER_AGENT = 'sms-update'
+
+
+class Failure(Exception):
+    pass
+
+
+def say(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def version_key(v: str) -> tuple:
+    m = VERSION_RE.match(v.strip().lstrip('v'))
+    if not m:
+        raise Failure(f'not a version: {v!r} (expected <year>.<month>.<day>+<n>)')
+    return tuple(int(x) for x in m.groups())
+
+
+def normal(v: str) -> str:
+    """2026.12.27-1 / v2026.12.27+1 -> 2026.12.27+1"""
+    y, mo, d, n = version_key(v)
+    return f'{y}.{mo}.{d}+{n}'
+
+
+def file_name(v: str) -> str:
+    return f'sms-{normal(v).replace("+", "-")}.tar.gz'
+
+
+# --------------------------------------------------------------------------------------------
+# GitHub
+# --------------------------------------------------------------------------------------------
+def fetch(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Accept': 'application/vnd.github+json'})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as res:
+            return res.read()
+    except urllib.error.HTTPError as e:
+        raise Failure(f'{url}: HTTP {e.code}') from e
+    except urllib.error.URLError as e:
+        raise Failure(f'{url}: {e.reason}') from e
+
+
+def latest() -> str:
+    data = json.loads(fetch(f'https://api.github.com/repos/{REPO}/releases/latest'))
+    return normal(data['tag_name'])
+
+
+def download(version: str, cache: Path) -> Path:
+    """the package of a version in .releases/, checked against its .sha256"""
+    cache.mkdir(parents=True, exist_ok=True)
+    name = file_name(version)
+    target = cache / name
+    if target.exists():
+        verify(target)
+        return target
+    tag = urllib.parse.quote(f'v{normal(version)}', safe='')
+    base = f'https://github.com/{REPO}/releases/download/{tag}'
+    say(f'== download {name}')
+    sums = fetch(f'{base}/{name}.sha256')
+    data = fetch(f'{base}/{name}')
+    tmp = target.with_suffix('.part')
+    tmp.write_bytes(data)
+    (cache / f'{name}.sha256').write_bytes(sums)
+    tmp.rename(target)
+    verify(target)
+    return target
+
+
+def verify(package: Path) -> None:
+    sums = package.with_name(package.name + '.sha256')
+    if not sums.exists():
+        raise Failure(f'{sums.name} is missing next to {package.name}: the package cannot be checked')
+    want = sums.read_text().split()[0].lower()
+    got = hashlib.sha256(package.read_bytes()).hexdigest()
+    if want != got:
+        raise Failure(f'{package.name}: checksum does not match (expected {want[:12]}…, got {got[:12]}…)')
+
+
+def package_version(package: Path) -> str:
+    with tarfile.open(package) as tar:
+        member = tar.getmember('sms/VERSION')
+        return normal(tar.extractfile(member).read().decode())
+
+
+# --------------------------------------------------------------------------------------------
+# files
+# --------------------------------------------------------------------------------------------
+def unpack(package: Path, root: Path) -> None:
+    """the package's sms/ folder into root: owned folders are replaced, other files overwritten, settings never touched"""
+    with tempfile.TemporaryDirectory(dir=root, prefix='.unpack-') as tmp:
+        stage = Path(tmp)
+        with tarfile.open(package) as tar:
+            for m in tar.getmembers():
+                name = Path(m.name)
+                if name.is_absolute() or '..' in name.parts or name.parts[0] != 'sms' or not (m.isfile() or m.isdir()):
+                    raise Failure(f'{package.name}: unexpected entry {m.name!r}')
+                rel = Path(*name.parts[1:]) if len(name.parts) > 1 else None
+                if rel is not None and rel.parts[0] in KEEP and rel.as_posix() != 'secrets/README.md':
+                    raise Failure(f'{package.name}: the package must not contain {rel}')
+                if m.isfile():
+                    dest = stage / name
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with tar.extractfile(m) as src, open(dest, 'wb') as out:
+                        shutil.copyfileobj(src, out)
+                    dest.chmod(0o755 if m.mode & 0o100 else 0o644)
+        new = stage / 'sms'
+        for d in OWNED_DIRS:
+            if (root / d).exists():
+                shutil.rmtree(root / d)
+        for path in sorted(new.rglob('*')):
+            rel = path.relative_to(new)
+            if path.is_dir():
+                (root / rel).mkdir(parents=True, exist_ok=True)
+            else:
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                os.replace(path, root / rel)
+
+
+def read_env(root: Path) -> dict:
+    env = {}
+    path = root / '.env'
+    if path.exists():
+        for line in path.read_text().splitlines():
+            if '=' in line and not line.lstrip().startswith('#'):
+                key, _, value = line.partition('=')
+                env[key.strip()] = value.strip().strip('\'"')
+    return env
+
+
+def append_env(root: Path, values: dict) -> None:
+    path = root / '.env'
+    with open(path, 'a') as f:
+        for key, value in values.items():
+            f.write(f'{key}={value}\n')
+    path.chmod(0o600)
+
+
+def required_env(root: Path) -> list:
+    """the variables compose.yaml insists on (${VAR:?...}) that .env lacks"""
+    names = sorted(set(re.findall(r'\$\{([A-Z0-9_]+):\?', (root / 'compose.yaml').read_text())))
+    env = read_env(root)
+    return [n for n in names if not env.get(n)]
+
+
+def load_state(root: Path) -> dict:
+    path = root / STATE
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def save_state(root: Path, state: dict) -> None:
+    path = root / STATE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, indent=2) + '\n')
+
+
+def installed(root: Path):
+    path = root / 'VERSION'
+    return normal(path.read_text()) if path.exists() else None
+
+
+def prune(cache: Path, keep: set) -> None:
+    """keeps the packages of the current and the previous version"""
+    for path in cache.glob('sms-*.tar.gz'):
+        if path.name not in keep:
+            path.unlink()
+            path.with_name(path.name + '.sha256').unlink(missing_ok=True)
+
+
+# --------------------------------------------------------------------------------------------
+# services
+# --------------------------------------------------------------------------------------------
+def run(root: Path, *cmd: str, capture: bool = False, check: bool = True, stdin=None) -> str:
+    res = subprocess.run(list(cmd), cwd=root, text=True, capture_output=capture, check=False, stdin=stdin)
+    if check and res.returncode != 0:
+        detail = (res.stderr or '').strip()[-500:] if capture else ''
+        raise Failure(f'failed: {" ".join(cmd[:4])}… {detail}'.strip())
+    return res.stdout if capture else ''
+
+
+def compose(root: Path, *args: str, **kw) -> str:
+    return run(root, 'docker', 'compose', *args, **kw)
+
+
+def db_running(root: Path) -> bool:
+    out = compose(root, 'ps', '--status', 'running', '-q', 'db', capture=True, check=False)
+    return bool(out.strip())
+
+
+def wait_db(root: Path) -> None:
+    # ready = the storage service has created its schema too (the migrations need it)
+    query = [
+        'docker',
+        'compose',
+        'exec',
+        '-T',
+        'db',
+        'psql',
+        '-U',
+        'supabase_admin',
+        '-tAc',
+        "select to_regclass('storage.buckets')",
+    ]
+    for _ in range(90):
+        res = subprocess.run(query, cwd=root, capture_output=True, text=True, check=False)
+        if res.returncode == 0 and 'buckets' in res.stdout:
+            return
+        time.sleep(2)
+    raise Failure('the database is not ready after three minutes: docker compose logs db storage')
+
+
+def backup(root: Path, target: str) -> Path:
+    folder = root / 'backups'
+    folder.mkdir(mode=0o700, exist_ok=True)
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    path = folder / f'pre-{target.replace("+", "-")}-{stamp}.sql.gz'
+    say('== backup')
+    old = os.umask(0o077)
+    try:
+        with open(path, 'wb') as out:
+            dump = subprocess.Popen(
+                ['docker', 'compose', 'exec', '-T', 'db', 'pg_dumpall', '-U', 'supabase_admin'], cwd=root, stdout=subprocess.PIPE
+            )
+            gz = subprocess.run(['gzip'], stdin=dump.stdout, stdout=out, check=False)
+            dump.stdout.close()
+            if dump.wait() != 0 or gz.returncode != 0:
+                raise Failure('the backup failed: nothing was changed')
+    finally:
+        os.umask(old)
+    if path.stat().st_size < 1000:
+        raise Failure('the backup is empty: nothing was changed')
+    for stale in sorted(folder.glob('pre-*.sql.gz'), key=lambda p: p.stat().st_mtime, reverse=True)[10:]:
+        stale.unlink()
+    say(f'saved {path}')
+    return path
+
+
+def admin(root: Path, *args: str, capture: bool = False) -> str:
+    return run(root, sys.executable, 'sms-admin.py', *args, capture=capture)
+
+
+def publish_app(root: Path) -> None:
+    """the app of the package with this installation's config.json and CSP, switched atomically into SITE_DIR"""
+    site = read_env(root).get('SITE_DIR')
+    if not site:
+        raise Failure('SITE_DIR is missing in .env (where the web server serves the app from)')
+    target = Path(site)
+    say(f'== app -> {target}')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    new = target.with_name(target.name + '.new')
+    old = target.with_name(target.name + '.old')
+    for p in (new, old):
+        if p.exists():
+            shutil.rmtree(p)
+    shutil.copytree(root / 'app', new)
+    config = admin(root, 'frontend-config', capture=True)
+    (new / 'config.json').write_text(config)
+    run(root, sys.executable, 'csp.py', str(new / 'config.json'), str(new / 'index.html'))
+    if target.exists():
+        target.rename(old)
+    new.rename(target)
+    if old.exists():
+        shutil.rmtree(old)
+
+
+def check(root: Path, version: str) -> None:
+    say('== check')
+    for _ in range(60):
+        res = subprocess.run(
+            ['docker', 'compose', 'exec', '-T', 'api', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health'],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode == 0 and '"ok":true' in res.stdout.replace(' ', ''):
+            running = compose(root, 'exec', '-T', 'api', 'printenv', 'SMS_VERSION', capture=True, check=False).strip()
+            if running != version:
+                raise Failure(f'sms-api reports version {running or "?"}, expected {version}')
+            say(f'sms-api {running}: {res.stdout.strip()}')
+            return
+        time.sleep(1)
+    raise Failure('sms-api does not answer after 60 seconds: docker compose logs api')
+
+
+def start(root: Path, version: str) -> None:
+    """services up in the version of the files, migrations, app, check"""
+    missing = required_env(root)
+    if missing:
+        # a newer version may need new keys: generate-env.py adds them and keeps every existing secret
+        say(f'== .env: adding {", ".join(missing)}')
+        run(root, sys.executable, 'generate-env.py')
+        missing = required_env(root)
+        if missing:
+            raise Failure(f'.env lacks {", ".join(missing)} (see INSTALL.md)')
+    say('== services')
+    compose(root, 'pull', '--quiet')
+    compose(root, 'up', '-d', '--remove-orphans')
+    wait_db(root)
+    say('== database')
+    admin(root, 'migrate')
+    admin(root, 'seal')
+    publish_app(root)
+    check(root, version)
+
+
+# --------------------------------------------------------------------------------------------
+# commands
+# --------------------------------------------------------------------------------------------
+def get_package(args, root: Path, want: str) -> tuple:
+    cache = root / '.releases'
+    if args.file:
+        src = Path(args.file).resolve()
+        verify(src)
+        version = package_version(src)
+        if want != 'latest' and normal(want) != version:
+            raise Failure(f'{src.name} holds {version}, not {normal(want)}')
+        cache.mkdir(parents=True, exist_ok=True)
+        if src.parent != cache:
+            shutil.copy2(src, cache / src.name)
+            shutil.copy2(src.with_name(src.name + '.sha256'), cache / (src.name + '.sha256'))
+        return version, cache / src.name
+    version = latest() if want == 'latest' else normal(want)
+    return version, download(version, cache)
+
+
+def cmd_status(args, root: Path) -> None:
+    now = installed(root)
+    say(f'installed: {now or "-"}')
+    try:
+        say(f'newest:    {latest()}')
+    except Failure as e:
+        say(f'newest:    ? ({e})')
+    state = load_state(root)
+    if state.get('previous'):
+        say(f'previous:  {state["previous"]} (sms-update rollback)')
+    if now:
+        compose(root, 'ps', '--format', 'table {{.Service}}\t{{.State}}\t{{.Status}}')
+
+
+def cmd_install(args, root: Path) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    if (root / 'compose.yaml').exists() or (root / '.env').exists():
+        raise Failure(f'{root} is not empty (compose.yaml or .env exists): use update')
+    for name, value in (('--issuer', args.issuer), ('--public-url', args.public_url), ('--site-dir', args.site_dir)):
+        if not value:
+            raise Failure(f'install needs {name}')
+    version, package = get_package(args, root, args.version)
+    say(f'== install {version} into {root}')
+    unpack(package, root)
+    gen = [sys.executable, 'generate-env.py', '--issuer', args.issuer, '--public-url', args.public_url]
+    if args.client_id:
+        gen += ['--client-id', args.client_id]
+    run(root, *gen)
+    extra = {'COMPOSE_PROJECT_NAME': args.project, 'SITE_DIR': str(Path(args.site_dir).resolve())}
+    if args.port_base:
+        b = args.port_base
+        extra.update(REST_PORT=b, REALTIME_PORT=b + 1, STORAGE_PORT=b + 2, API_PORT=b + 3, DB_PORT=b + 4)
+    append_env(root, extra)
+    if not (root / 'sms.config.yaml').exists():
+        shutil.copy2(root / 'sms.config.example.yaml', root / 'sms.config.yaml')
+    save_state(root, {'current': version})
+    start(root, version)
+    say(f'\ninstalled {version}. Next steps (INSTALL.md): adapt sms.config.yaml, then')
+    say('  AUTHENTIK_ADMIN_TOKEN=… python3 sms-admin.py provision && docker compose up -d api && ./sms-update app')
+    say('and add the web server block for the ports in .env.')
+
+
+def cmd_update(args, root: Path) -> None:
+    now = installed(root)
+    if not now:
+        raise Failure(f'{root} holds no installation from a package (VERSION missing): use install')
+    version, package = get_package(args, root, args.version)
+    if version_key(version) < version_key(now):
+        raise Failure(f'{version} is older than the installed {now}: going back works only with rollback')
+    if version == now and not args.force:
+        say(f'{now} is installed already (--force runs the update steps again)')
+        return
+    say(f'== update {now} -> {version}')
+    if not db_running(root):
+        raise Failure('the database is not running (docker compose up -d db): no backup, no update')
+    dump = backup(root, version)
+    old_package = root / '.releases' / file_name(now)
+    try:
+        unpack(package, root)
+        start(root, version)
+    except Failure as e:
+        say(f'\nupdate failed: {e}')
+        if old_package.exists():
+            say(f'== back to {now}')
+            unpack(old_package, root)
+            compose(root, 'up', '-d', '--remove-orphans', check=False)
+            try:
+                publish_app(root)
+            except Failure as e2:
+                say(f'the app could not be published again: {e2}')
+        else:
+            say(f'the package of {now} is not in .releases/: the files of {version} stay')
+        say(f'The database may already carry migrations of {version}. To restore it as it was before the update:')
+        say(f'  gunzip -c {dump} | docker compose exec -T db psql -U supabase_admin -d postgres')
+        raise Failure('update not done') from e
+    save_state(root, {'current': version, 'previous': now, 'backup': str(dump)})
+    prune(root / '.releases', {file_name(version), file_name(now)})
+    say(f'\nupdated {now} -> {version}. Backup: {dump}')
+    say(f'Changes: https://github.com/{REPO}/releases/tag/{urllib.parse.quote("v" + version, safe="")}')
+
+
+def cmd_rollback(args, root: Path) -> None:
+    state = load_state(root)
+    now, prev = installed(root), state.get('previous')
+    if not prev:
+        raise Failure('no earlier version recorded (.releases/state.json)')
+    package = root / '.releases' / file_name(prev)
+    if not package.exists():
+        raise Failure(f'the package of {prev} is not in .releases/ any more')
+    verify(package)
+    say(f'== rollback {now} -> {prev}')
+    unpack(package, root)
+    compose(root, 'pull', '--quiet')
+    compose(root, 'up', '-d', '--remove-orphans')
+    publish_app(root)
+    check(root, prev)
+    save_state(root, {'current': prev, 'previous': now})
+    say(f'\nback on {prev}: files and services. The database keeps the migrations of {now} (they are made to keep working with')
+    say('the version before). To restore the database as it was before that update:')
+    if state.get('backup'):
+        say(f'  gunzip -c {state["backup"]} | docker compose exec -T db psql -U supabase_admin -d postgres')
+
+
+def cmd_app(args, root: Path) -> None:
+    if not installed(root):
+        raise Failure(f'{root} holds no installation from a package')
+    publish_app(root)
+
+
+def main(argv: list) -> int:
+    p = argparse.ArgumentParser(prog='sms-update', description=__doc__.split('\n')[0])
+    p.add_argument('--dir', default='.')
+    p.add_argument('--file')
+    sub = p.add_subparsers(dest='cmd', required=True)
+    sub.add_parser('status').set_defaults(fn=cmd_status)
+    ins = sub.add_parser('install')
+    ins.add_argument('version', nargs='?', default='latest')
+    ins.add_argument('--issuer')
+    ins.add_argument('--public-url')
+    ins.add_argument('--site-dir')
+    ins.add_argument('--client-id')
+    ins.add_argument('--project', default='sms')
+    ins.add_argument('--port-base', type=int)
+    ins.set_defaults(fn=cmd_install)
+    up = sub.add_parser('update')
+    up.add_argument('version', nargs='?', default='latest')
+    up.add_argument('--force', action='store_true')
+    up.set_defaults(fn=cmd_update)
+    sub.add_parser('app').set_defaults(fn=cmd_app)
+    sub.add_parser('rollback').set_defaults(fn=cmd_rollback)
+    args = p.parse_args(argv)
+    try:
+        args.fn(args, Path(args.dir).resolve())
+    except Failure as e:
+        print(f'sms-update: {e}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,7 +1,11 @@
 # Plan (later): GitHub releases and one-command installs on the VPS
 
-**Status: parked.** The user wants this, but not now: during development it would be in the way. Do
-not start it until the user says so. Everything here is a design, nothing is built.
+**Status: built (#5, 2026-12-27), simpler than designed below.** What exists: `.github/workflows/publish.yml` (image sms-api on GHCR,
+package `sms-<version>.tar.gz`, installer `sms-update`, built on a GitHub runner after every release) and `deploy/release/` (package.py, sms-update,
+INSTALL.md, tests); description in `deploy/README.md` ("Release packages"). Deviations from this design: the version scheme stays
+`<year>.<month>.<day>+<n>` (image tags with `-` instead of `+`); **no web and no tools image**: the reverse proxy (Caddy) is needed anyway for the API
+paths, so it serves the app files from `SITE_DIR` as today, and the tools run on the host (Python 3 + PyYAML, as for a checkout); `sms-update` is Python.
+Not done yet: the upgrade test from the previous release in CI (R4), a production instance (R8). The rest of this file is the original design.
 
 ## Goal
 

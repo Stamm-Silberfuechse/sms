@@ -664,6 +664,7 @@ The runner is **started on demand** (`cd /opt/stacks/gh-runner && docker compose
 |---|---|---|
 | `ci.yml` | every push and pull request | `scripts/check.sh` (ESLint, ruff, type check, Vitest, sms-api tests), then `deploy/test-database.sh` (pgTAP in a throwaway stack `sms-ci`, ports 543xx) |
 | `release.yml` | **by hand** | always releases `main`: needs entries under `## Unveröffentlicht` in `CHANGELOG.md`, turns them into the section of the new version in its own commit `Changelog <version>` (**the only direct push to `main`**, by `github-actions[bot]`), checks that commit, tags it `v<year>.<month>.<day>+<n>` and creates the release with the changelog section as notes; deploys nothing |
+| `publish.yml` | called by `release.yml`; by hand for an existing tag | on a **GitHub runner** (`ubuntu-24.04`, not the VPS): image `ghcr.io/stamm-silberfuechse/sms-api:<version, + as ->` (+ `latest`, provenance, SBOM), the release package `sms-<version>.tar.gz` + `.sha256` and the installer `sms-update` attached to the release (#5, see below) |
 | `deploy.yml` | **by hand** | `deploy/deploy.sh <target> <ref>`: fetch, check out the ref, then that checkout's `deploy/update.sh` (database dump to `~/backups/<project>/`, build, migrate, app, health check) |
 
 **Changelog (#75):** `CHANGELOG.md` (German, newest first, no images, categories Neu/Geändert/Behoben/Entfernt) is shown in the app on `/aenderungen`
@@ -683,6 +684,20 @@ Rolling back = run `deploy.yml` with the previous tag (the dump taken before the
 was updated by the workflow sits on a detached tag (or on `main` when a branch was given); `git fetch --tags` there works with the GitHub credentials of the user.
 The runner is registered with `gh api -X POST repos/Stamm-Silberfuechse/sms/actions/runners/registration-token` (first start only, token in
 `gh-runner/.env`, emptied afterwards); `docker compose up -d --build` in the stack updates it.
+
+**Release packages (#5).** For installations that run from a release instead of a git checkout. `deploy/release/package.py` assembles the package from the tag's
+sources: `compose.yaml` with sms-api as the pinned image (`name:tag@sha256:…`, the `build:` block removed), `db/`, the built app (`app/`, no `config.json`), the
+tools (`sms-admin.py`, `generate-env.py`, `csp.py`, …), `sms-update`, `INSTALL.md`, the version's changelog section and `VERSION`. Never `.env`, `sms.config.yaml`,
+secrets or the sms-api sources. `deploy/release/sms-update` (Python 3 stdlib; the tools need PyYAML and Docker Compose) runs on the server in the installation's
+directory: `install` (empty directory: unpack, `generate-env.py`, `sms.config.yaml` from the example, start), `update [VERSION]` (refuses a downgrade; database
+dump to `backups/` first, the last ten stay; replaces the package's files (`app/`, `db/`, `authentik/` completely, never `.env`/`sms.config.yaml`/`secrets/`),
+adds missing `.env` keys with `generate-env.py`, `compose pull` + `up -d`, `migrate`, `seal`, app with this installation's `config.json` and CSP into `SITE_DIR`,
+then checks that sms-api answers **in the new version**; on any failure it puts back the previous package's files and services and prints the command to restore
+the dump), `rollback` (previous version's files and services, never the database), `app` (publish the app again after editing `sms.config.yaml`), `status`.
+Packages are checked against their `.sha256` and kept in `.releases/` (current and previous). Tests: `deploy/release/test_release.py` (in `scripts/check.sh`).
+Tried on 2026-12-27 with a local registry: install, update with a migration, a failing update (broken migration → back to the previous version), rollback,
+refused downgrade. Migrations must keep the previous release working (add first, remove in a later release), since rollback runs the old app on the new schema.
+The images are public packages of the organization (GHCR); dev and beta still run from their checkouts (`update.sh`).
 
 **Dependabot (#90).** `.github/dependabot.yml` opens pull requests on Mondays, one per area (app npm, sms-api npm, API Docker image, `deploy/compose.yaml`
 images, GitHub Actions), at most 5 open each; Each such PR runs the CI like any other. Merge them one at a time after
