@@ -49,6 +49,7 @@
     <BudgetTab v-else-if="tab === 'budget'" />
     <TemplatesTab v-else-if="tab === 'templates'" />
     <StatementsTab v-else-if="tab === 'statements'" />
+    <BankImportTab v-else-if="tab === 'bank'" />
     <CashCountsTab v-else-if="tab === 'counts'" />
     <YearsTab v-else-if="tab === 'years'" />
     <ReportTab v-else-if="tab === 'report'" />
@@ -66,6 +67,7 @@
   import SepaRuns from '@/components/finance/SepaRuns.vue'
   import AccountsTab from '@/components/ledger/AccountsTab.vue'
   import ActionsTab from '@/components/ledger/ActionsTab.vue'
+  import BankImportTab from '@/components/ledger/BankImportTab.vue'
   import BudgetTab from '@/components/ledger/BudgetTab.vue'
   import CashCountsTab from '@/components/ledger/CashCountsTab.vue'
   import CategoriesTab from '@/components/ledger/CategoriesTab.vue'
@@ -102,6 +104,7 @@
       value: 'accounts', title: 'Konten', icon: 'mdi-bank-outline', pages: [
         { value: 'accounts', title: 'Konten', show: ledger.value },
         { value: 'statements', title: 'Kontoauszüge', show: ledger.value },
+        { value: 'bank', title: 'Bankimport', show: ledger.value },
       ],
     },
     { value: 'actions', title: 'Aktionen & Fahrten', icon: 'mdi-flag-outline', pages: [{ value: 'actions', title: 'Aktionen & Fahrten', show: ledger.value }] },

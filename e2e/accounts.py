@@ -222,6 +222,7 @@ def cleanup():
       delete from public.member_lists where created_by in ({e2e}) or name like 'E2E%';
       update public.organizations set settings = settings - 'privacy'
         where settings -> 'privacy' ->> 'policy_url' like '%e2e.invalid%';
+      delete from public.ledger_bank_imports where account_id in (select id from public.ledger_accounts where name like 'E2E%');
       alter table public.ledger_statements disable trigger guard;
       delete from public.ledger_statements where account_id in (select id from public.ledger_accounts where name like 'E2E%');
       alter table public.ledger_statements enable trigger guard;

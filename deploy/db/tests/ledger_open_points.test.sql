@@ -25,7 +25,7 @@ grant execute on function pg_temp.entry(bigint, text) to authenticated;
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-0000000000c1", "role": "authenticated", "sms": {"roles": {"test-lop": ["kasse"]}}}', true);
-select is(ledger_open_points((select id from ids where name = 'org')), '{"drafts": 0, "no_receipt": 0, "pending_approval": 0, "templates_due": 0, "claims_open": 0, "statements_unreconciled": 0}'::jsonb, 'nothing open at the start');
+select is(ledger_open_points((select id from ids where name = 'org')), '{"drafts": 0, "no_receipt": 0, "pending_approval": 0, "templates_due": 0, "claims_open": 0, "statements_unreconciled": 0, "bank_lines_open": 0}'::jsonb, 'nothing open at the start');
 select save_ledger_entry(pg_temp.entry(500, 'Ohne Beleg 1'), true);
 select save_ledger_entry(pg_temp.entry(600, 'Ohne Beleg 2'), true);
 select save_ledger_entry(pg_temp.entry(700, 'Mit Beleg'), true);
