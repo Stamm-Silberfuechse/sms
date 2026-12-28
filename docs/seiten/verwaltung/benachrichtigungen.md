@@ -5,7 +5,7 @@ Unter **Verwaltung → Benachrichtigungen** legst du fest, wer bei welchem Ereig
 
 ## Ein Weg für alles
 
-- Jede Person bekommt pro Ereignis **genau eine** Benachrichtigung in ihr **Benachrichtigungs-Center** (die Glocke oben rechts),
+- Jede Person bekommt pro Ereignis **genau eine** Benachrichtigung in ihr **Benachrichtigungs-Center** (Menü mit den drei Punkten oben rechts → „Benachrichtigungen“),
   auch wenn mehrere Hooks auf sie passen. Die Notizen aller passenden Hooks stehen dann in dieser einen Benachrichtigung.
 - Ob sie zusätzlich als **Push** aufs Handy oder als **E-Mail** kommt, entscheidet jede Person selbst in
   [Mein Konto](../nutzung/konto.md). Der Hook hat dafür keine Einstellung mehr.

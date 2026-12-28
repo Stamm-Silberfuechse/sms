@@ -57,8 +57,8 @@
         </v-list>
       </v-menu>
 
-      <!-- right end of the bar; on a phone the search stays rightmost and the bell sits left of it -->
-      <NotificationBell v-if="session.accountId" />
+      <!-- right end of the bar; on a phone the search stays rightmost and the menu (notifications, feedback, #106) sits left of it -->
+      <AppMenu v-if="session.accountId" :feedback="!!session.org" />
 
       <v-btn
         v-if="session.org && mobile"
@@ -165,7 +165,6 @@
     <ShortcutsDialog v-if="session.org" v-model="showHelp" />
 
     <template v-if="session.org">
-      <FeedbackFab />
       <FeedbackDialog v-model="feedbackOpen" />
     </template>
 
@@ -214,11 +213,10 @@
   import { useRoute, useRouter } from 'vue-router'
   import { useDisplay, useTheme } from 'vuetify'
   import AnnouncementDialog from '@/components/announcements/AnnouncementDialog.vue'
+  import AppMenu from '@/components/AppMenu.vue'
   import CommandPalette from '@/components/CommandPalette.vue'
   import FeedbackDialog from '@/components/feedback/FeedbackDialog.vue'
-  import FeedbackFab from '@/components/feedback/FeedbackFab.vue'
   import PersonAvatar from '@/components/members/PersonAvatar.vue'
-  import NotificationBell from '@/components/notifications/NotificationBell.vue'
   import OfflineOutboxBanner from '@/components/offline/OfflineOutboxBanner.vue'
   import TourOverlay from '@/components/onboarding/TourOverlay.vue'
   import ShortcutsDialog from '@/components/ShortcutsDialog.vue'
