@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Galerie: Datum und Ort stehen jetzt je in einer eigenen Zeile. (#101)
+
 - Sicherheit: Bibliotheken des Servers aktualisiert (HTML- und CSS-Verarbeitung für Mailvorlagen, Mailversand). (#103)
 
 ## 2026.12.28+4 – 28.12.2026 · Impressum, Datenschutz und Doku aus dem SMS
