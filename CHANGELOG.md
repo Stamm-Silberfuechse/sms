@@ -4,6 +4,8 @@
 
 - Galerie: Datum und Ort stehen jetzt je in einer eigenen Zeile. (#101)
 
+- Sicherheit: Bibliotheken des Servers aktualisiert (HTML- und CSS-Verarbeitung für Mailvorlagen, Mailversand). (#103)
+
 ## 2026.12.28+4 – 28.12.2026 · Impressum, Datenschutz und Doku aus dem SMS
 
 - Dokumentation: Die Administration veröffentlicht das Handbuch der installierten Version jetzt selbst aus dem SMS (Verwaltung → Datenschutz → „Dokumentation veröffentlichen“), mit Impressum und Datenschutzerklärung aus ihren Angaben. Sind noch keine Adressen für Datenschutz und Impressum eingetragen, verlinkt das SMS danach die veröffentlichten Seiten. (#97)
