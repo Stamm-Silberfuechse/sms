@@ -1,17 +1,12 @@
 <!doctype html>
 <!--
-  Impressum des SMS (Silberfuchs-Management-System) des Pfadfinderstamms Silberfüchse (#85).
-  Rechtsgrundlagen: § 5 DDG (Digitale-Dienste-Gesetz, seit 14.05.2024 statt § 5 TMG), § 18 Abs. 2 MStV.
+  Impressum einer SMS-Installation (#85, #96). Rechtsgrundlagen: § 5 DDG (seit 14.05.2024 statt § 5 TMG), § 18 Abs. 2 MStV.
   Eigenständige Seite: keine externen Skripte, Schriften oder Bilder.
 
-  Platzhalter (gelb markiert, vor der Veröffentlichung ersetzen; sie stehen nicht im öffentlichen Repo):
-    [Straße und Hausnummer], [PLZ Ort]   ladungsfähige Anschrift des Vorsitzenden / des Stammes
-    [E-Mail der Stammesführung]          wie auf der Website
-    [Telefon oder Kontaktformular]       zweiter schneller Kontaktweg (EuGH C-298/07)
-  Prüfen: Rechtsform und Vereinsregister (Abschnitt 4), falls der Stamm eingetragen wird.
-
-  Wer das SMS selbst betreibt: diese Seite ist das Impressum des Stammes Silberfüchse und nicht übertragbar.
-  Als Vorlage nutzen und alle Angaben durch die eigenen ersetzen.
+  Vorlage ohne die Angaben eines bestimmten Stammes: sms-api füllt jedes <span class="ph" data-legal="KEY"> mit dem Wert aus
+  Verwaltung → Datenschutz → „Angaben für Impressum und Datenschutzerklärung“ (organizations.settings.legal, siehe
+  deploy/api/src/legal.js); ohne Wert bleibt der gelbe Platzhalter stehen, data-optional fällt mit seinem <br> weg,
+  <ul data-legal-list> wird je Zeile ein Punkt. Vorschau: /api/public/legal/<org>/impressum.html; veröffentlicht mit der Doku (#97).
 -->
 <html lang="de">
 <head>
@@ -55,48 +50,46 @@
   <nav class="top"><a href="datenschutz.html">Zur Datenschutzerklärung</a></nav>
   <div class="card">
     <h1>Impressum</h1>
-    <p class="lead">für das SMS (Silberfuchs-Management-System) des Pfadfinderstamms Silberfüchse, die interne
-      Mitgliederverwaltung des Stammes, einschließlich der öffentlichen Seiten (Anmeldungen zu Fahrten, öffentliche Galerien)
-      und der Dokumentation unter docs.sms.stamm-silberfuechse.de.</p>
+    <p class="lead">für das SMS (Silberfuchs-Management-System) von <span class="ph" data-legal="holder">[Name des Stammes]</span>, die interne
+      Mitgliederverwaltung des Stammes (<span class="ph" data-legal="app_host">[Adresse des SMS]</span>), einschließlich der öffentlichen Seiten (Anmeldungen zu Fahrten,
+      öffentliche Galerien) und der Dokumentation unter <span class="ph" data-legal="docs_host">[Adresse der Dokumentation]</span>.</p>
 
     <h2 id="anbieter">1. Anbieter</h2>
     <p>Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG):</p>
     <address>
-      Pfadfinderstamm Silberfüchse<br>
-      im Deutschen Pfadfinderbund Mosaik (DPBM)<br>
-      vertreten durch Maximilian Heyder<br>
-      <span class="ph">[Straße und Hausnummer]</span><br>
-      <span class="ph">[PLZ Ort]</span><br>
+      <span class="ph" data-legal="holder">[Name des Stammes]</span><br>
+      <span class="ph" data-legal="federation" data-optional>[Zugehörigkeit, z. B. Bund]</span><br>
+      vertreten durch <span class="ph" data-legal="representative">[vertretende Person]</span><br>
+      <span class="ph" data-legal="street">[Straße und Hausnummer]</span><br>
+      <span class="ph" data-legal="city">[PLZ Ort]</span><br>
       Deutschland
     </address>
-    <p>Rechtsform: nicht eingetragener Verein.</p>
+    <p>Rechtsform: <span class="ph" data-legal="legal_form">[Rechtsform]</span>.</p>
 
     <h2 id="vertretung">2. Vertretungsberechtigte</h2>
     <p>Vorstand (Stammesführung):</p>
-    <ul>
-      <li>Maximilian Heyder (Vorsitzender)</li>
-      <li>Sophia Häublein</li>
-      <li>Marc Seubert</li>
+    <ul data-legal-list="board">
+      <li class="ph">[Mitglieder des Vorstands]</li>
     </ul>
 
     <h2 id="kontakt">3. Kontakt</h2>
     <dl>
-      <dt>E-Mail</dt><dd><span class="ph">[E-Mail der Stammesführung]</span></dd>
-      <dt>Weiterer Kontakt</dt><dd><span class="ph">[Telefon oder Kontaktformular]</span></dd>
+      <dt>E-Mail</dt><dd><span class="ph" data-legal="email">[E-Mail der Stammesführung]</span></dd>
+      <dt>Weiterer Kontakt</dt><dd><span class="ph" data-legal="contact_other">[Telefon oder Kontaktformular]</span></dd>
     </dl>
     <p>Fragen zum Datenschutz beantworten wir über dieselben Wege; Einzelheiten stehen in der
       <a href="datenschutz.html">Datenschutzerklärung</a>.</p>
 
     <h2 id="register">4. Register und Umsatzsteuer</h2>
-    <p>Der Stamm ist nicht im Vereinsregister eingetragen. Eine Umsatzsteuer-Identifikationsnummer besteht nicht.</p>
+    <p><span class="ph" data-legal="register">[Registerangaben und Umsatzsteuer-Identifikationsnummer]</span></p>
 
     <h2 id="verantwortlich">5. Verantwortlich für den Inhalt</h2>
     <p>Verantwortlich für journalistisch-redaktionelle Inhalte (z.&nbsp;B. Ankündigungen, Rundmails, Fahrtenberichte,
       öffentliche Galerien) nach § 18 Abs. 2 Medienstaatsvertrag (MStV):</p>
     <address>
-      Maximilian Heyder<br>
-      <span class="ph">[Straße und Hausnummer]</span><br>
-      <span class="ph">[PLZ Ort]</span>
+      <span class="ph" data-legal="responsible">[verantwortliche Person]</span><br>
+      <span class="ph" data-legal="street">[Straße und Hausnummer]</span><br>
+      <span class="ph" data-legal="city">[PLZ Ort]</span>
     </address>
 
     <h2 id="sms">6. Zum SMS</h2>
@@ -112,7 +105,7 @@
       Nach Art.&nbsp;7 und 8 der EUPL wird die Software ohne Gewährleistung und Haftung bereitgestellt, soweit das gesetzlich
       zulässig ist; für den Betrieb dieser Installation gilt Abschnitt&nbsp;7.</p>
     <p>Wer das SMS selbst installiert, ist für die eigene Installation selbst Anbieter und braucht ein eigenes Impressum und eine eigene
-      Datenschutzerklärung. Der Stamm Silberfüchse ist für fremde Installationen nicht verantwortlich.</p>
+      Datenschutzerklärung. <span class="ph" data-legal="holder">[Name des Stammes]</span> ist für fremde Installationen nicht verantwortlich.</p>
 
     <h3>Inhalte von Nutzerinnen und Nutzern</h3>
     <p>Ankündigungen, Fahrtenberichte, Beiträge im Live-Feed, Fundsachen und Fotos stellen angemeldete Mitglieder ein. Wenn dir ein

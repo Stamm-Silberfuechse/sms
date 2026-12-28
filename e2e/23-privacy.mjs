@@ -21,7 +21,7 @@ console.log('1. Verwaltung → Datenschutz')
   await admin.getByLabel('Datenschutzhinweise (Adresse)').fill('https://e2e.invalid/datenschutz')
   await admin.getByLabel('Impressum (Adresse)').fill('https://e2e.invalid/impressum')
   await admin.getByLabel('Ansprechperson Datenschutz (Name, E-Mail)').fill('E2E Datenschutz, datenschutz@e2e.invalid')
-  await admin.locator('form:has-text("Impressum") button[type=submit]').click()
+  await admin.locator('.v-card:has-text("Datenschutzhinweise und Impressum") button[type=submit]').click()
   await admin.getByText('Gespeichert', { exact: true }).waitFor({ timeout: 10_000 })
   const [saved] = await rest(admin, `organizations?select=settings&id=eq.${org.id}`)
   check(saved.settings.privacy?.policy_url === 'https://e2e.invalid/datenschutz' && saved.settings.privacy?.bank_months === 14,

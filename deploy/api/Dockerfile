@@ -11,6 +11,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY src ./src
 COPY sepa ./sepa
+# imprint and privacy notice templates (#96), from the repository's docs/ (build context "docs", see compose.yaml)
+COPY --from=docs impressum.html datenschutz.html ./legal/
 # version (<year>.<month>.<day>+<iteration>, from scripts/version.sh) and commit
 ARG SMS_VERSION=
 ARG SMS_COMMIT=

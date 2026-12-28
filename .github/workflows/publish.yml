@@ -73,6 +73,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: src/deploy/api
+          build-contexts: docs=src/docs
           push: true
           pull: true
           provenance: mode=max
