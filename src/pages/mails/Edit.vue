@@ -541,7 +541,12 @@
       return
     }
     const n = preview.value?.count ?? 0
-    if (!(await confirm({ title: `An ${n} ${n === 1 ? 'Adresse' : 'Adressen'} versenden?`, text: 'Alle Adressen stehen in Bcc. Versendet ist versendet.', action: 'Versenden' }))) {
+    // in test mode nothing leaves the server: say so before, not only after (#110)
+    const dryRun = await api<{ dry_run: boolean }>(`/mails/${mail.value!.id}/preview`).then(r => r.dry_run).catch(() => false)
+    const text = dryRun
+      ? 'Testmodus: Es wird nichts wirklich verschickt, die Mail wird nur als versendet markiert (Verwaltung → Organisation → Mail).'
+      : 'Alle Adressen stehen in Bcc. Versendet ist versendet.'
+    if (!(await confirm({ title: `An ${n} ${n === 1 ? 'Adresse' : 'Adressen'} versenden?`, text, action: 'Versenden' }))) {
       return
     }
     busy.value = 'send'
