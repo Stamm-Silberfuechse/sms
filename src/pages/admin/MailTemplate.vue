@@ -84,6 +84,8 @@
 
             <v-spacer />
 
+            <MailSchemeToggle v-model="scheme" class="mr-2" />
+
             <v-btn-toggle
               v-model="width"
               color="primary"
@@ -99,7 +101,7 @@
 
           <v-card-text>
             <div class="preview-frame">
-              <iframe sandbox="" :srcdoc="html" :style="{ width: `${width}px` }" title="Vorschau" />
+              <iframe sandbox="" :srcdoc="withScheme(html, scheme)" :style="{ width: `${width}px` }" title="Vorschau" />
             </div>
 
             <div class="text-body-small text-medium-emphasis mt-2">Mit einem Beispieltext. Die Vorschau zeigt den aktuellen Stand, auch ungespeichert.</div>
@@ -115,6 +117,7 @@
   import { computed, onMounted, ref, watch } from 'vue'
   import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
   import CodeEditor from '@/components/CodeEditor.vue'
+  import MailSchemeToggle from '@/components/MailSchemeToggle.vue'
   import PageTitle from '@/components/PageTitle.vue'
   import { confirm } from '@/composables/confirm'
   import { useNotify } from '@/composables/notify'
@@ -122,6 +125,7 @@
   import { useSessionStore } from '@/stores/session'
   import { api, ApiError } from '@/utils/api'
   import { autofocus } from '@/utils/device'
+  import { type MailScheme, withScheme } from '@/utils/mailScheme'
 
   interface RenderError { line: number | null, message: string }
 
@@ -142,6 +146,7 @@
   const errors = ref<RenderError[]>([])
   const rendering = ref(false)
   const width = ref(760)
+  const scheme = ref<MailScheme>('light')
   const placeholder = (key: string) => `{{${key}}}`
   const hasContent = computed(() => /\{\{\s*inhalt\s*\}\}/i.test(draft.value.mjml))
   const dirty = computed(() => !loading.value && JSON.stringify(draft.value) !== saved.value)
@@ -262,7 +267,6 @@
   height: 72vh;
   max-width: 100%;
   border: 0;
-  background: #fff;
   transition: width 0.2s;
 }
 </style>

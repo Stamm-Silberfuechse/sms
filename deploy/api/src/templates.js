@@ -11,6 +11,7 @@ export const PLACEHOLDERS = [
   { key: 'betreff', label: 'Betreff' },
   { key: 'organisation', label: 'Name der Organisation' },
   { key: 'farbe', label: 'Hauptfarbe der Organisation, z. B. #8d1d23' },
+  { key: 'farbe_dunkel', label: 'Hauptfarbe im dunklen Modus, z. B. #cc666b (für Links und Akzente auf dunklem Grund)' },
   { key: 'logo', label: 'Adresse des Logos (leer, wenn keins gesetzt ist)' },
   { key: 'app', label: 'Adresse der App' },
   { key: 'absender', label: 'Name der Absendeadresse' },
@@ -18,27 +19,48 @@ export const PLACEHOLDERS = [
   { key: 'jahr', label: 'Aktuelles Jahr' },
 ]
 
+// light by default; mail apps in dark mode (Apple Mail, iOS, Outlook) use the dark rules below, the others show it light (#114).
+// Inline colors (MJML attributes, links in the text) win over a stylesheet, so the dark rules need !important;
+// [data-ogsc]/[data-ogsb] are Outlook.com's dark mode, which rewrites colors itself.
 export const BUILTIN_TEMPLATE = `<mjml>
   <mj-head>
     <mj-title>{{betreff}}</mj-title>
+    <mj-raw>
+      <meta name="color-scheme" content="light dark">
+      <meta name="supported-color-schemes" content="light dark">
+    </mj-raw>
     <mj-attributes>
       <mj-all font-family="Roboto, Helvetica, Arial, sans-serif" />
       <mj-text font-size="15px" line-height="1.5" color="#222222" padding="0" />
     </mj-attributes>
+    <mj-style>
+      :root { color-scheme: light dark; supported-color-schemes: light dark; }
+      @media (prefers-color-scheme: dark) {
+        body, .sms-page, .sms-page > div { background: #121212 !important; background-color: #121212 !important; }
+        .sms-card, .sms-card > table { background: #1e1e1e !important; background-color: #1e1e1e !important; }
+        .sms-card div, .sms-card p, .sms-card li, .sms-card h2, .sms-card h3, .sms-card strong { color: #e6e6e6 !important; }
+        .sms-card blockquote { color: #b0b0b0 !important; border-color: #555555 !important; }
+        .sms-card a { color: {{farbe_dunkel}} !important; }
+        .sms-footer div { color: #9e9e9e !important; }
+      }
+      [data-ogsb] .sms-card, [data-ogsb] .sms-card > table { background-color: #1e1e1e !important; }
+      [data-ogsc] .sms-card div, [data-ogsc] .sms-card p, [data-ogsc] .sms-card li { color: #e6e6e6 !important; }
+      [data-ogsc] .sms-card a { color: {{farbe_dunkel}} !important; }
+    </mj-style>
   </mj-head>
-  <mj-body background-color="#f2f2f2">
+  <mj-body background-color="#f2f2f2" css-class="sms-page">
     <mj-wrapper padding="24px 12px">
       <mj-section background-color="{{farbe}}" border-radius="8px 8px 0 0" padding="16px 24px">
         <mj-column>
           <mj-text color="#ffffff" font-size="18px" font-weight="bold">{{organisation}}</mj-text>
         </mj-column>
       </mj-section>
-      <mj-section background-color="#ffffff" border-radius="0 0 8px 8px" padding="24px">
+      <mj-section background-color="#ffffff" border-radius="0 0 8px 8px" css-class="sms-card" padding="24px">
         <mj-column>
           <mj-text>{{inhalt}}</mj-text>
         </mj-column>
       </mj-section>
-      <mj-section padding="16px 24px 0">
+      <mj-section css-class="sms-footer" padding="16px 24px 0">
         <mj-column>
           <mj-text align="center" color="#777777" font-size="12px">{{organisation}} · {{jahr}}</mj-text>
         </mj-column>
@@ -49,12 +71,13 @@ export const BUILTIN_TEMPLATE = `<mjml>
 `
 
 /** the values of the placeholders for one mail */
-export function templateValues ({ subject = '', bodyHtml = '', organization = '', color = '#444444', logo = '', app = '', sender = '', now = new Date() }) {
+export function templateValues ({ subject = '', bodyHtml = '', organization = '', color = '#444444', colorDark = '', logo = '', app = '', sender = '', now = new Date() }) {
   return {
     inhalt: bodyHtml,
     betreff: subject,
     organisation: organization,
     farbe: color,
+    farbe_dunkel: colorDark || color,
     logo,
     app,
     absender: sender,
@@ -65,7 +88,7 @@ export function templateValues ({ subject = '', bodyHtml = '', organization = ''
 
 /** fills in {{placeholders}}; unknown ones stay as they are, so a typo is visible in the preview */
 export function fillPlaceholders (mjml, values) {
-  return mjml.replace(/\{\{\s*([a-zäöüß]+)\s*\}\}/gi, (match, name) => {
+  return mjml.replace(/\{\{\s*([a-zäöüß_]+)\s*\}\}/gi, (match, name) => {
     const key = name.toLowerCase()
     if (!(key in values)) {
       return match
@@ -98,7 +121,7 @@ export async function renderMail (tx, { organizationId, templateId = null, subje
   const mjml = await templateFor(tx, organizationId, templateId)
   const branding = org.settings?.branding ?? {}
   const { html, errors } = await renderTemplate(mjml, templateValues({
-    subject, bodyHtml, organization: org.name, color: branding.primary ?? '#444444', logo: branding.logo ?? '', app, sender,
+    subject, bodyHtml, organization: org.name, color: branding.primary ?? '#444444', colorDark: branding.primary_dark ?? '', logo: branding.logo ?? '', app, sender,
   }))
   if (!html) {
     throw new Error(`Die Mailvorlage lässt sich nicht verarbeiten: ${errors[0]?.message ?? 'unbekannter Fehler'}`)

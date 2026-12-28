@@ -253,21 +253,29 @@
         </v-card>
 
         <v-card v-if="!editable && (mail?.sent_html || previewHtml)" class="mt-4" variant="flat">
-          <v-card-item :subtitle="mail?.sent_html ? 'genau so, wie sie verschickt wurde' : 'Vorschau'" title="Die Mail" />
+          <v-card-item :subtitle="mail?.sent_html ? 'genau so, wie sie verschickt wurde' : 'Vorschau'" title="Die Mail">
+            <template #append>
+              <MailSchemeToggle v-model="scheme" />
+            </template>
+          </v-card-item>
 
           <iframe
             class="w-100 mail-frame"
             sandbox=""
-            :srcdoc="mail?.sent_html || previewHtml"
+            :srcdoc="withScheme(mail?.sent_html || previewHtml, scheme)"
             title="Mail"
           />
         </v-card>
 
         <FormDialog v-model="previewOpen" :max-width="760" readonly title="Vorschau">
+          <div class="d-flex justify-end mb-2">
+            <MailSchemeToggle v-model="scheme" />
+          </div>
+
           <iframe
             class="w-100"
             sandbox=""
-            :srcdoc="previewHtml"
+            :srcdoc="withScheme(previewHtml, scheme)"
             style="height: 70vh; border: 0;"
             title="Vorschau"
           />
@@ -314,6 +322,7 @@
   import FormDialog from '@/components/FormDialog.vue'
   import GroupChip from '@/components/groups/GroupChip.vue'
   import GroupSelect from '@/components/groups/GroupSelect.vue'
+  import MailSchemeToggle from '@/components/MailSchemeToggle.vue'
   import PageTitle from '@/components/PageTitle.vue'
   import RichTextEditor from '@/components/RichTextEditor.vue'
   import { confirm } from '@/composables/confirm'
@@ -322,6 +331,7 @@
   import { useSessionStore } from '@/stores/session'
   import { MAIL_STATUS } from '@/types/db'
   import { api, ApiError } from '@/utils/api'
+  import { type MailScheme, withScheme } from '@/utils/mailScheme'
   import { formatSize, safeFileName, signedUrls } from '@/utils/storage'
 
   interface Preview { count: number, by: Record<string, number>, emails: string[] }
@@ -339,6 +349,7 @@
   const busy = ref<'' | 'save' | 'submit' | 'send' | 'reject' | 'preview'>('')
   const previewOpen = ref(false)
   const previewHtml = ref('')
+  const scheme = ref<MailScheme>('light')
   const form = ref<{ validate: () => Promise<{ valid: boolean }> }>()
   const newFiles = ref<File[]>([])
   const preview = ref<Preview | null>(null)

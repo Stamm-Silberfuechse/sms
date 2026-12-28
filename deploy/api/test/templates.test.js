@@ -59,3 +59,19 @@ test('address search: short queries are skipped, answers are cached', async () =
   assert.deepEqual(second.json(), first.json())
   assert.equal(calls, 1)
 })
+
+test('the built-in template has a dark mode with the dark main color (#114)', async () => {
+  const { html, errors } = await renderTemplate(BUILTIN_TEMPLATE, templateValues({ subject: 'x', bodyHtml: '<p>Hallo</p>', organization: 'Stamm', color: '#8d1d23', colorDark: '#cc666b' }))
+  assert.deepEqual(errors, [])
+  assert.match(html, /<meta name="color-scheme" content="light dark">/)
+  assert.match(html, /@media \(prefers-color-scheme: dark\)/)
+  assert.match(html, /\.sms-card a \{ color: #cc666b !important; \}/)
+  assert.match(html, /class="sms-card"/)
+  // only the card and the page turn dark, not every table (the head keeps the main color)
+  assert.doesNotMatch(html, /\.sms-(page|card) table/)
+})
+
+test('without a dark main color the main color is used, and {{farbe_dunkel}} is a placeholder', () => {
+  assert.equal(templateValues({ color: '#8d1d23' }).farbe_dunkel, '#8d1d23')
+  assert.equal(fillPlaceholders('{{farbe_dunkel}}', templateValues({ color: '#111111', colorDark: '#eeeeee' })), '#eeeeee')
+})

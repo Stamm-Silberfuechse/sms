@@ -76,7 +76,7 @@ export default async function mails (app, { db, mailers, storageUrl, serviceKey,
       return renderTemplate(mjml, templateValues({
         subject: typeof subject === 'string' && subject ? subject : 'Pfingstlager',
         bodyHtml: typeof bodyHtml === 'string' && bodyHtml ? mailBody({ body_html: bodyHtml }, color) : SAMPLE_BODY.replaceAll('#444444', color),
-        organization: o.name, color, logo: o.settings?.branding?.logo ?? '', app: publicUrl,
+        organization: o.name, color, colorDark: o.settings?.branding?.primary_dark ?? '', logo: o.settings?.branding?.logo ?? '', app: publicUrl,
         sender: o.settings?.mail_senders?.[0]?.name ?? '',
       }))
     })
