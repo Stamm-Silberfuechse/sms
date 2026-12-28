@@ -197,6 +197,9 @@ services:
     # server-side tasks: sending newsletters, managing Authentik logins (src in ./api)
     build:
       context: ./api
+      # the imprint and privacy notice templates (#96)
+      additional_contexts:
+        docs: ../docs
       # build with deploy/build-api.sh to stamp version and commit
       args:
         SMS_VERSION: ${SMS_VERSION:-}

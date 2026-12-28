@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Impressum und Datenschutz: Anschrift, Kontakt, Vorstand, Dienstleister und die übrigen Angaben trägt die Administration jetzt unter Verwaltung → Datenschutz ein. Das SMS füllt damit die Vorlagen für Impressum und Datenschutzerklärung (Vorschau auf derselben Seite); fehlende Angaben bleiben gelb markiert. (#96)
+
 - Impressum und Datenschutz: Die Anmeldeseite, Registrieren, Passwort vergessen, die Seite „kein Zugang“ und die Einstellungen verlinken jetzt Impressum und Datenschutzerklärung (Adressen unter Verwaltung → Datenschutz). Die Dokumentation veröffentlicht beide Seiten. (#89)
 
 - Datenschutz: Technische Protokolle enthalten nur noch gekürzte IP-Adressen und keine Suchparameter, und sie werden laufend überschrieben (höchstens 30 MB je Dienst). (#88)

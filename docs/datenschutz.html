@@ -1,20 +1,15 @@
 <!doctype html>
 <!--
-  Datenschutzerklärung des SMS (Silberfuchs-Management-System) des Pfadfinderstamms Silberfüchse (#86).
-  Erfüllt die Informationspflichten nach Art. 13 und 14 DSGVO, § 25 TDDDG und BDSG. Grundlage im Repo: docs/privacy.md (was gespeichert
-  wird, Verschlüsselung, Löschfristen) und der Code; jede Aussage ist am Code geprüft (Stand 27.12.2026, Version 2026.12.27+7).
-  Eigenständige Seite: keine externen Skripte, Schriften oder Bilder.
+  Datenschutzerklärung einer SMS-Installation (#86, #96). Erfüllt die Informationspflichten nach Art. 13 und 14 DSGVO, § 25 TDDDG und
+  BDSG. Grundlage im Repo: docs/privacy.md (was gespeichert wird, Verschlüsselung, Löschfristen) und der Code; jede Aussage ist am
+  Code geprüft (Stand 27.12.2026, Version 2026.12.27+7). Eigenständige Seite: keine externen Skripte, Schriften oder Bilder.
 
-  Platzhalter (gelb markiert, vor der Veröffentlichung ersetzen; sie stehen nicht im öffentlichen Repo):
-    [Straße und Hausnummer], [PLZ Ort]   Anschrift des Stammes (wie im Impressum)
-    [E-Mail der Stammesführung]          Kontakt des Verantwortlichen
-    [Ansprechperson Datenschutz]         Name und E-Mail (Verwaltung → Datenschutz → Ansprechperson)
-    [Anbieter des Backup-Speichers]      wo die verschlüsselten Sicherungen liegen (Name, Sitz), mit AV-Vertrag
+  Vorlage ohne die Angaben eines bestimmten Stammes: sms-api füllt jedes <span class="ph" data-legal="KEY"> mit dem Wert aus
+  Verwaltung → Datenschutz (organizations.settings.legal, die Ansprechperson aus settings.privacy.contact; deploy/api/src/legal.js);
+  ohne Wert bleibt der gelbe Platzhalter stehen. Vorschau: /api/public/legal/<org>/datenschutz.html; veröffentlicht mit der Doku (#97).
   Prüfen, wenn sich die Einstellungen ändern: Löschfristen in Abschnitt 6 = Verwaltung → Datenschutz (hier die Voreinstellungen);
-  Google Kalender (4.14) und Anmelden mit Google (4.2) nur, solange sie eingeschaltet sind.
-
-  Wer das SMS selbst betreibt: dies ist die Erklärung des Stammes Silberfüchse. Als Vorlage nutzen, alle Angaben, Dienstleister und
-  Fristen durch die eigenen ersetzen (siehe auch docs/privacy/datenschutzhinweise-vorlage.md).
+  Google Kalender (4.14) und Anmelden mit Google (4.2) nur, solange sie eingeschaltet sind. Siehe auch
+  docs/privacy/datenschutzhinweise-vorlage.md.
 -->
 <html lang="de">
 <head>
@@ -66,7 +61,7 @@
   <nav class="top"><a href="impressum.html">Zum Impressum</a></nav>
   <div class="card">
     <h1>Datenschutzerklärung</h1>
-    <p class="lead">für das SMS (Silberfuchs-Management-System), die Mitgliederverwaltung des Pfadfinderstamms Silberfüchse,
+    <p class="lead">für das SMS (Silberfuchs-Management-System), die Mitgliederverwaltung von <span class="ph" data-legal="holder">[Name des Stammes]</span>,
       mit ihren öffentlichen Seiten (Anmeldungen zu Fahrten, öffentliche Galerien) und der Dokumentation. Hier steht, welche Daten
       wir verarbeiten, wozu, auf welcher Rechtsgrundlage, wer sie sieht, wie lange wir sie aufbewahren und welche Rechte du hast.
       Wir schreiben „du“; gemeint sind Mitglieder, Eltern und Erziehungsberechtigte und alle, die unsere Seiten besuchen.</p>
@@ -92,15 +87,16 @@
     <h2 id="verantwortlich">1. Verantwortlicher</h2>
     <p>Verantwortlich im Sinne von Art. 4 Nr. 7 DSGVO ist:</p>
     <address>
-      Pfadfinderstamm Silberfüchse im Deutschen Pfadfinderbund Mosaik (DPBM)<br>
-      vertreten durch die Stammesführung, Vorsitzender Maximilian Heyder<br>
-      <span class="ph">[Straße und Hausnummer]</span>, <span class="ph">[PLZ Ort]</span><br>
-      E-Mail: <span class="ph">[E-Mail der Stammesführung]</span>
+      <span class="ph" data-legal="holder">[Name des Stammes]</span><br>
+      <span class="ph" data-legal="federation" data-optional>[Zugehörigkeit, z. B. Bund]</span><br>
+      vertreten durch <span class="ph" data-legal="representative">[vertretende Person]</span><br>
+      <span class="ph" data-legal="street">[Straße und Hausnummer]</span>, <span class="ph" data-legal="city">[PLZ Ort]</span><br>
+      E-Mail: <span class="ph" data-legal="email">[E-Mail der Stammesführung]</span>
     </address>
     <p>Weitere Angaben stehen im <a href="impressum.html">Impressum</a>.</p>
 
     <h2 id="dsb">2. Ansprechperson und Datenschutzbeauftragter</h2>
-    <p>Für alle Fragen zum Datenschutz und für deine Rechte erreichst du uns unter <span class="ph">[Ansprechperson Datenschutz]</span>.</p>
+    <p>Für alle Fragen zum Datenschutz und für deine Rechte erreichst du uns unter <span class="ph" data-legal="privacy_contact">[Ansprechperson Datenschutz]</span>.</p>
     <p>Einen Datenschutzbeauftragten haben wir nicht benannt, weil keine Pflicht dazu besteht: Bei uns sind weniger als 20 Personen
       ständig mit der automatisierten Verarbeitung personenbezogener Daten beschäftigt (§ 38 Abs. 1 BDSG). Die Verarbeitung von
       Gesundheitsdaten ist nicht unsere Kerntätigkeit; unsere Kerntätigkeit ist die Jugendarbeit (Art. 37 Abs. 1 lit. c DSGVO).</p>
@@ -136,7 +132,7 @@
     </ul>
 
     <h3 id="anmeldung">4.2 Anmeldung (Login)</h3>
-    <p>Für die Anmeldung betreiben wir den Anmeldedienst Authentik selbst (auth.stamm-silberfuechse.de); er wird auch von anderen
+    <p>Für die Anmeldung betreiben wir den Anmeldedienst Authentik selbst (<span class="ph" data-legal="auth_host">[Adresse des Anmeldedienstes]</span>); er wird auch von anderen
       Anwendungen des Stammes genutzt, dort gilt dasselbe Konto. Gespeichert werden E-Mail-Adresse, Name, Passwort (nur als Hash),
       ein zweiter Faktor, falls du ihn einrichtest (Authenticator-App, Sicherheitsschlüssel, Wiederherstellungscodes), die Zugehörigkeit
       zu Rollen und Gruppen sowie Anmeldeereignisse mit IP-Adresse und Browser. Anmeldeereignisse löschen wir nach 365 Tagen.</p>
@@ -301,7 +297,7 @@
       Einstellungen deines Browsers jederzeit löschen; danach musst du dich neu anmelden.</p>
 
     <h3 id="backups">4.18 Sicherungen</h3>
-    <p>Jede Nacht sichern wir Datenbank und Dateien verschlüsselt (restic) bei <span class="ph">[Anbieter des Backup-Speichers]</span>.
+    <p>Jede Nacht sichern wir Datenbank und Dateien verschlüsselt (restic) bei <span class="ph" data-legal="backup_provider">[Anbieter des Backup-Speichers]</span>.
       Verschlüsselte Felder bleiben auch in der Sicherung verschlüsselt. Sicherungen bewahren wir bis zu 12 Monate auf; gelöschte Daten
       verschwinden dort mit dem Ablauf der Sicherung.</p>
     <ul class="facts">
@@ -320,9 +316,9 @@
       <table>
         <thead><tr><th>Dienstleister</th><th>Wofür</th><th>Ort</th></tr></thead>
         <tbody>
-          <tr><td>Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen</td><td>Server (Datenbank, Dateien, Anmeldedienst)</td><td>Deutschland (Nürnberg)</td></tr>
-          <tr><td>1&amp;1 IONOS SE, Elgendorfer Str. 57, 56410 Montabaur</td><td>Versand von E-Mails</td><td>Deutschland</td></tr>
-          <tr><td><span class="ph">[Anbieter des Backup-Speichers]</span></td><td>verschlüsselte Sicherungen</td><td><span class="ph">[Ort]</span></td></tr>
+          <tr><td><span class="ph" data-legal="hosting">[Anbieter des Servers, Anschrift]</span></td><td>Server (Datenbank, Dateien, Anmeldedienst)</td><td><span class="ph" data-legal="hosting_location">[Ort]</span></td></tr>
+          <tr><td><span class="ph" data-legal="mail_provider">[Anbieter des E-Mail-Versands, Anschrift]</span></td><td>Versand von E-Mails</td><td><span class="ph" data-legal="mail_location">[Ort]</span></td></tr>
+          <tr><td><span class="ph" data-legal="backup_provider">[Anbieter des Backup-Speichers]</span></td><td>verschlüsselte Sicherungen</td><td><span class="ph" data-legal="backup_location">[Ort]</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -394,7 +390,7 @@
       <li><strong>Widerruf einer Einwilligung</strong> jederzeit mit Wirkung für die Zukunft (Art. 7 Abs. 3); die Verarbeitung bis zum
         Widerruf bleibt rechtmäßig. Fotoerlaubnis, Push, Rundmails und Namen auf der Website änderst du selbst in der App.</li>
     </ul>
-    <p>Wende dich dafür an <span class="ph">[Ansprechperson Datenschutz]</span>. Wir antworten innerhalb eines Monats (Art. 12 Abs. 3).</p>
+    <p>Wende dich dafür an <span class="ph" data-legal="privacy_contact">[Ansprechperson Datenschutz]</span>. Wir antworten innerhalb eines Monats (Art. 12 Abs. 3).</p>
 
     <h2 id="widerspruch">10. Widerspruchsrecht</h2>
     <div class="box">
@@ -403,7 +399,7 @@
         Protokolle, Notfallkontakte, Feedback oder die Kopie der Termine (Art. 21 Abs. 1 DSGVO). Wir verarbeiten die Daten dann nicht mehr,
         es sei denn, wir können zwingende schutzwürdige Gründe nachweisen, die deine Interessen überwiegen, oder die Verarbeitung dient
         der Geltendmachung, Ausübung oder Verteidigung von Rechtsansprüchen.</p>
-      <p style="margin:0">Der Widerspruch ist formlos möglich an <span class="ph">[Ansprechperson Datenschutz]</span>.</p>
+      <p style="margin:0">Der Widerspruch ist formlos möglich an <span class="ph" data-legal="privacy_contact">[Ansprechperson Datenschutz]</span>.</p>
     </div>
 
     <h2 id="beschwerde">11. Beschwerde bei der Aufsichtsbehörde</h2>

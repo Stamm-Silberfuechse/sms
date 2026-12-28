@@ -58,8 +58,8 @@
               <v-text-field v-model="settings.imprint_url" label="Impressum (Adresse)" placeholder="https://…" :rules="[url]" />
 
               <p class="text-body-small text-medium-emphasis">
-                Vorlagen für beide Seiten liegen im Repository unter <code>docs/impressum.html</code> und <code>docs/datenschutz.html</code>; die Doku
-                veröffentlicht sie unter <code>/impressum.html</code> und <code>/datenschutz.html</code>.
+                Eigene Seiten aus den Angaben unten: Vorschau dort, veröffentlicht mit der Dokumentation unter <code>/impressum.html</code> und
+                <code>/datenschutz.html</code>.
               </p>
 
               <v-text-field
@@ -72,6 +72,82 @@
               <div class="d-flex mt-2">
                 <v-spacer />
                 <v-btn color="primary" :loading="busy === 'legal'" type="submit" variant="flat">Speichern</v-btn>
+              </div>
+            </v-form>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12">
+        <v-card data-test="legal-details" variant="flat">
+          <v-card-item
+            prepend-icon="mdi-card-account-details-outline"
+            subtitle="Füllen die Vorlagen für Impressum und Datenschutzerklärung; leer bleibt ein gelber Platzhalter"
+            title="Angaben für Impressum und Datenschutzerklärung"
+          />
+
+          <v-card-text>
+            <v-form ref="detailsForm" @submit.prevent="save('details')">
+              <div class="form-grid">
+                <v-text-field v-model="legal.holder" label="Träger" placeholder="z. B. Pfadfinderstamm Musterfüchse" />
+                <v-text-field v-model="legal.federation" label="Zugehörigkeit (optional)" placeholder="z. B. im Bund der Musterpfadfinder" />
+                <v-text-field v-model="legal.representative" label="Vertreten durch" />
+                <v-text-field v-model="legal.legal_form" label="Rechtsform" placeholder="z. B. nicht eingetragener Verein" />
+
+                <v-textarea
+                  v-model="legal.board"
+                  auto-grow
+                  class="full"
+                  hint="Eine Person je Zeile, z. B. „Erika Mustermann (Vorsitzende)“"
+                  label="Vorstand"
+                  persistent-hint
+                  rows="2"
+                />
+
+                <v-text-field v-model="legal.street" label="Straße und Hausnummer" />
+                <v-text-field v-model="legal.city" label="PLZ Ort" />
+                <v-text-field v-model="legal.email" label="E-Mail" :rules="[email]" type="email" />
+
+                <v-text-field
+                  v-model="legal.contact_other"
+                  hint="Ein zweiter schneller Weg neben der E-Mail"
+                  label="Weiterer Kontakt (Telefon oder Kontaktformular)"
+                  persistent-hint
+                />
+
+                <v-text-field
+                  v-model="legal.register"
+                  class="full"
+                  label="Registerangaben"
+                  placeholder="z. B. Der Stamm ist nicht im Vereinsregister eingetragen. Eine Umsatzsteuer-Identifikationsnummer besteht nicht."
+                />
+
+                <v-text-field
+                  v-model="legal.responsible"
+                  hint="Leer: wer den Stamm vertritt"
+                  label="Verantwortlich nach § 18 Abs. 2 MStV"
+                  persistent-hint
+                />
+
+                <div />
+                <v-text-field v-model="legal.hosting" label="Server (Anbieter, Anschrift)" placeholder="z. B. Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen" />
+                <v-text-field v-model="legal.hosting_location" label="Server (Ort)" placeholder="z. B. Deutschland (Nürnberg)" />
+                <v-text-field v-model="legal.mail_provider" label="E-Mail-Versand (Anbieter, Anschrift)" />
+                <v-text-field v-model="legal.mail_location" label="E-Mail-Versand (Ort)" />
+                <v-text-field v-model="legal.backup_provider" label="Backup-Speicher (Anbieter, Anschrift)" />
+                <v-text-field v-model="legal.backup_location" label="Backup-Speicher (Ort)" />
+              </div>
+
+              <p class="text-body-small text-medium-emphasis mt-4 mb-0">
+                Diese Angaben sind öffentlich: Sie stehen im Impressum und in der Datenschutzerklärung. Die Ansprechperson für den Datenschutz
+                ist das Feld oben. Die Texte selbst sind Vorlagen im Repository (<code>docs/impressum.html</code>, <code>docs/datenschutz.html</code>).
+              </p>
+
+              <div class="d-flex flex-wrap ga-2 mt-4">
+                <v-spacer />
+                <v-btn :href="preview('impressum')" prepend-icon="mdi-open-in-new" target="_blank" variant="text">Vorschau Impressum</v-btn>
+                <v-btn :href="preview('datenschutz')" prepend-icon="mdi-open-in-new" target="_blank" variant="text">Vorschau Datenschutz</v-btn>
+                <v-btn color="primary" :loading="busy === 'details'" type="submit" variant="flat">Speichern</v-btn>
               </div>
             </v-form>
           </v-card-text>
@@ -275,6 +351,13 @@
     old_sepa: 'SEPA-Dateien nach Ablauf der steuerlichen Frist',
     former_person: 'Ehemalige Mitglieder (ganz)',
   }
+  // the details for the imprint and the privacy notice (organizations.settings.legal, #96); sms-api fills the templates with them
+  const LEGAL_FIELDS = [
+    'holder', 'federation', 'representative', 'board', 'street', 'city', 'legal_form', 'email', 'contact_other', 'register', 'responsible',
+    'hosting', 'hosting_location', 'mail_provider', 'mail_location', 'backup_provider', 'backup_location',
+  ] as const
+  type LegalField = typeof LEGAL_FIELDS[number]
+  const emptyLegal = () => Object.fromEntries(LEGAL_FIELDS.map(k => [k, ''])) as Record<LegalField, string>
   const DEFAULTS = {
     policy_url: '', imprint_url: '', contact: '', health_months: 3, bank_months: 14, registration_months: 3, former_access_months: 3,
     contact_months: 12, signature_months: 36, person_months: 36, finance_years: 10, auto: true,
@@ -285,13 +368,20 @@
   const settings = reactive({ ...DEFAULTS })
   const due = ref<Due[]>([])
   const status = ref<Status | null>(null)
+  const legal = reactive<Record<LegalField, string>>(emptyLegal())
   const busy = ref('')
+  const detailsForm = ref<{ validate: () => Promise<{ valid: boolean }> }>()
   const legalForm = ref<{ validate: () => Promise<{ valid: boolean }> }>()
   const retentionForm = ref<{ validate: () => Promise<{ valid: boolean }> }>()
 
   const dueTotal = computed(() => due.value.reduce((s, d) => s + d.count, 0))
   const secure = computed(() => !!status.value?.key && status.value.clear === 0 && status.value.enforced)
   const url = (v: string) => !v || /^https:\/\/\S+$/.test(v.trim()) || 'Eine Adresse mit https://'
+  function email (v: string) {
+    const [name, domain, ...more] = v.trim().split('@')
+    return !v.trim() || (!!name && !!domain && domain.includes('.') && more.length === 0 && !/\s/.test(v.trim())) || 'Eine E-Mail-Adresse'
+  }
+  const preview = (page: string) => `/api/public/legal/${encodeURIComponent(session.org!.slug)}/${page}.html`
   const months = (v: number) => (Number.isInteger(v) && v >= 0 && v <= 240) || 'Ganze Monate, 0 bis 240'
   const years = (v: number) => (Number.isInteger(v) && v >= 0 && v <= 30) || 'Ganze Jahre, 0 bis 30'
 
@@ -303,6 +393,8 @@
       api<Status>(`/privacy/status?org=${orgId}`).catch(() => null),
     ])
     Object.assign(settings, DEFAULTS, org.data?.settings?.privacy ?? {})
+    const saved = org.data?.settings?.legal ?? {}
+    Object.assign(legal, Object.fromEntries(LEGAL_FIELDS.map(k => [k, typeof saved[k] === 'string' ? saved[k] : ''])))
     due.value = (overview.data ?? []) as Due[]
     status.value = s
     if (overview.error) {
@@ -310,8 +402,8 @@
     }
   }
 
-  async function save (part: 'legal' | 'retention') {
-    const form = part === 'legal' ? legalForm.value : retentionForm.value
+  async function save (part: 'legal' | 'retention' | 'details') {
+    const form = { legal: legalForm, retention: retentionForm, details: detailsForm }[part].value
     if (!(await form!.validate()).valid) {
       return
     }
@@ -321,7 +413,9 @@
     const privacy = {
       ...settings, policy_url: settings.policy_url.trim(), imprint_url: settings.imprint_url.trim(), contact: settings.contact.trim(),
     }
-    const { error } = await supabase.from('organizations').update({ settings: { ...current?.settings, privacy } }).eq('id', orgId)
+    const details = Object.fromEntries(LEGAL_FIELDS.map(k => [k, legal[k].trim()]))
+    const next = part === 'details' ? { ...current?.settings, legal: details } : { ...current?.settings, privacy }
+    const { error } = await supabase.from('organizations').update({ settings: next }).eq('id', orgId)
     busy.value = ''
     if (error) {
       notify.error(describeError(error))

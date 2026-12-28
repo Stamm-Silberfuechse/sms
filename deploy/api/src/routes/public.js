@@ -2,11 +2,32 @@
 // (app.photo_is_public: gallery published, photo approved, nobody without photo consent
 // recognizable), as short-lived signed links. The event's report comes along when it is marked public.
 import { HttpError } from '../errors.js'
+import { LEGAL_PAGES, legalValues, loadLegalTemplates, renderLegal } from '../legal.js'
 import { richTextToHtml } from '../mail.js'
 import { createSigner } from '../signer.js'
 
-export default async function publicRoutes (app, { db, storageUrl, serviceKey, publicUrl }) {
+export default async function publicRoutes (app, { db, storageUrl, serviceKey, publicUrl, authUrl, docsUrl, legalTemplates = loadLegalTemplates() }) {
   const sign = createSigner({ storageUrl, serviceKey, publicUrl })
+
+  // imprint and privacy notice filled with the organization's details (#96): the preview under Verwaltung → Datenschutz and what the
+  // documentation publishes (#97). Public on purpose: these details belong on a public page anyway.
+  app.get('/api/public/legal/:org/:page', async (req, reply) => {
+    const { org, page } = req.params
+    if (!LEGAL_PAGES.includes(page) || !legalTemplates) {
+      throw new HttpError(404, 'Diese Seite gibt es nicht.')
+    }
+    const [row] = await db.asService(tx => tx`select settings from public.organizations where slug = ${org}`)
+    if (!row) {
+      throw new HttpError(404, 'Diese Organisation gibt es nicht.')
+    }
+    const html = renderLegal(legalTemplates[page], legalValues(row.settings, { appUrl: publicUrl, authUrl, docsUrl }))
+    return reply
+      .type('text/html; charset=utf-8')
+      .header('cache-control', 'no-cache')
+      // the pages bring their own styles and nothing else
+      .header('content-security-policy', 'default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'')
+      .send(html)
+  })
 
   // for pages without a login or organization (the page "your login isn't linked to a member yet", the login page, #89): whom to ask and
   // the addresses of the privacy notice and imprint, when the installation has exactly one organization
