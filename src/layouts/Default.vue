@@ -57,9 +57,6 @@
         </v-list>
       </v-menu>
 
-      <!-- right end of the bar; on a phone the search stays rightmost and the menu (notifications, feedback, #106) sits left of it -->
-      <AppMenu v-if="session.accountId" :feedback="!!session.org" />
-
       <v-btn
         v-if="session.org && mobile"
         aria-label="Suchen"
@@ -69,6 +66,9 @@
         variant="text"
         @click="searching = true"
       />
+
+      <!-- right end of the bar: on a phone the search sits left of the menu (notifications, feedback, #106), the menu rightmost (#112) -->
+      <AppMenu v-if="session.accountId" :feedback="!!session.org" />
     </v-app-bar>
 
     <v-navigation-drawer v-if="session.org" v-model="drawer" :expand-on-hover="!mobile" :rail="!mobile">

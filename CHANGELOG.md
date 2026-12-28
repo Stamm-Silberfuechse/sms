@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Handy: Oben rechts steht jetzt die Lupe links und das Menü mit den drei Punkten ganz rechts. (#112)
+
 - Oben rechts: Statt der Glocke öffnet ein Menü mit drei Punkten „Benachrichtigungen“ und „Feedback“; die Zahl der ungelesenen Benachrichtigungen steht am Menü. Der schwebende Feedback-Knopf unten rechts ist weg. (#106)
 
 - Fundsachen und Chronik & Fotos: Suche und Filter stehen jetzt wie im Protokoll zusammen mit der Liste in einer Karte. (#105)
