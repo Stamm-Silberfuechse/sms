@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## Unveröffentlicht · Impressum, Datenschutz und Doku aus dem SMS
 
 - Dokumentation: Die Administration veröffentlicht das Handbuch der installierten Version jetzt selbst aus dem SMS (Verwaltung → Datenschutz → „Dokumentation veröffentlichen“), mit Impressum und Datenschutzerklärung aus ihren Angaben. Sind noch keine Adressen für Datenschutz und Impressum eingetragen, verlinkt das SMS danach die veröffentlichten Seiten. (#97)
 
