@@ -34,7 +34,7 @@ Unter **Mein Konto** findest du:
 - **Name, E-Mail, Passwort** und den **zweiten Faktor** (Authenticator-App, Wiederherstellungscodes). Vor Änderungen fragt die
   App noch einmal nach deinem Passwort. Sicherheitsschlüssel (WebAuthn) richtest du direkt bei Authentik ein.
 - **Für mich / Als Haushalt:** was du für dich und was du für deinen Haushalt siehst und bearbeitest.
-- **Benachrichtigungen:** Alles landet in deinem Benachrichtigungs-Center (die Glocke). Je Art (Aufgaben für dich, Rückmeldungen an
+- **Benachrichtigungen:** Alles landet in deinem Benachrichtigungs-Center (Menü mit den drei Punkten oben rechts). Je Art (Aufgaben für dich, Rückmeldungen an
   dich, von der Verwaltung eingerichtet, Live-Feed, Ankündigungen) wählst du, ob es zusätzlich als Push und/oder als E-Mail kommt.
   Push ist anfangs an, E-Mail anfangs überall aus.
   Der Hauptschalter „Mitteilungen aufs Handy“ stellt alle Pushes ab. Dazu die Abmeldung vom Newsletter.
