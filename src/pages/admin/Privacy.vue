@@ -155,6 +155,40 @@
       </v-col>
 
       <v-col cols="12">
+        <v-card data-test="docs-publish" variant="flat">
+          <v-card-item prepend-icon="mdi-book-open-page-variant-outline" title="Dokumentation veröffentlichen">
+            <v-card-subtitle class="text-wrap">
+              Das Handbuch dieser Version mit Impressum und Datenschutzerklärung aus den Angaben oben<span v-if="docs?.url">, nach
+                <a class="text-primary" :href="docs.url" rel="noopener" target="_blank">{{ docs.url }}</a></span>
+            </v-card-subtitle>
+
+            <template #append>
+              <v-btn
+                v-if="docs?.enabled"
+                color="primary"
+                :loading="busy === 'docs'"
+                prepend-icon="mdi-upload-outline"
+                variant="flat"
+                @click="publishDocs"
+              >
+                Veröffentlichen
+              </v-btn>
+            </template>
+          </v-card-item>
+
+          <v-card-text>
+            <p v-if="docs && !docs.enabled" class="text-medium-emphasis mb-0">{{ docs.reason }}</p>
+
+            <p v-else-if="docs?.current?.published_at" class="text-body-medium text-medium-emphasis mb-0" data-test="docs-current">
+              Zuletzt veröffentlicht: {{ formatDateTime(docs.current.published_at!) }}<span v-if="docs.current.version"> · Version {{ docs.current.version }}</span>
+            </p>
+
+            <p v-else-if="docs" class="text-medium-emphasis mb-0">Noch nicht aus dem SMS veröffentlicht.</p>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12">
         <v-card variant="flat">
           <v-card-item prepend-icon="mdi-timer-sand" subtitle="Daten nur so lange wie nötig (Art. 5 DSGVO)" title="Aufbewahrung" />
 
@@ -332,10 +366,11 @@
   import { useNotify } from '@/composables/notify'
   import { describeError, supabase } from '@/plugins/supabase'
   import { useSessionStore } from '@/stores/session'
-  import { api } from '@/utils/api'
-  import { formatDate } from '@/utils/format'
+  import { api, ApiError } from '@/utils/api'
+  import { formatDate, formatDateTime } from '@/utils/format'
 
   interface Due { kind: string, count: number, items: Array<{ id: string, label: string, since: string | null }> }
+  interface DocsStatus { enabled: boolean, reason: string, url: string, current: { build: string, published_at?: string, version?: string } | null }
   interface Status { key: string | null, details: number, registrations: number, sepa_runs: number, signatures: number, documents: number, clear: number, enforced: boolean }
 
   const KINDS: Record<string, string> = {
@@ -368,6 +403,7 @@
   const settings = reactive({ ...DEFAULTS })
   const due = ref<Due[]>([])
   const status = ref<Status | null>(null)
+  const docs = ref<DocsStatus | null>(null)
   const legal = reactive<Record<LegalField, string>>(emptyLegal())
   const busy = ref('')
   const detailsForm = ref<{ validate: () => Promise<{ valid: boolean }> }>()
@@ -387,16 +423,18 @@
 
   async function load () {
     const orgId = session.org!.id
-    const [org, overview, s] = await Promise.all([
+    const [org, overview, s, d] = await Promise.all([
       supabase.from('organizations').select('settings').eq('id', orgId).single(),
       supabase.rpc('retention_overview', { org: orgId }),
       api<Status>(`/privacy/status?org=${orgId}`).catch(() => null),
+      api<DocsStatus>(`/docs/status?org=${orgId}`).catch(() => null),
     ])
     Object.assign(settings, DEFAULTS, org.data?.settings?.privacy ?? {})
     const saved = org.data?.settings?.legal ?? {}
     Object.assign(legal, Object.fromEntries(LEGAL_FIELDS.map(k => [k, typeof saved[k] === 'string' ? saved[k] : ''])))
     due.value = (overview.data ?? []) as Due[]
     status.value = s
+    docs.value = d
     if (overview.error) {
       notify.error(describeError(overview.error))
     }
@@ -423,6 +461,31 @@
     }
     notify.success('Gespeichert')
     await Promise.all([load(), session.load()])
+  }
+
+  async function publishDocs () {
+    const ok = await confirm({
+      title: 'Dokumentation veröffentlichen',
+      text: `Das Handbuch dieser Version mit Impressum und Datenschutzerklärung ersetzt, was unter ${docs.value!.url} steht.`,
+      action: 'Veröffentlichen',
+    })
+    if (!ok) {
+      return
+    }
+    busy.value = 'docs'
+    try {
+      const result = await api<{ placeholders: number }>('/docs/publish', { method: 'POST', body: JSON.stringify({ org: session.org!.id }) })
+      if (result.placeholders > 0) {
+        notify.info(`Veröffentlicht; ${result.placeholders} Angaben fehlen noch (gelb markiert)`)
+      } else {
+        notify.success('Veröffentlicht')
+      }
+      await Promise.all([load(), session.load()])
+    } catch (error) {
+      notify.error(error instanceof ApiError ? error.message : 'Das hat nicht geklappt.')
+    } finally {
+      busy.value = ''
+    }
   }
 
   async function apply () {

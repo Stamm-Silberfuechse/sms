@@ -66,6 +66,7 @@ const ACTION_LABELS: Record<string, string> = {
   'login.signed_out': 'abgemeldet (alle Sitzungen)',
   'login.mfa_reset': 'zweiter Faktor zurückgesetzt',
   'role.add': 'Rolle vergeben',
+  'docs.publish': 'Dokumentation veröffentlicht',
   'role.remove': 'Rolle entzogen',
   'login.link': 'Login verknüpft',
   'login.unlink': 'Login gelöst',

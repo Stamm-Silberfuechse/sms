@@ -521,9 +521,20 @@ signed links and the app stay as they are.
 
 ## Documentation (#44)
 
-`docs/mkdocs.yml` + `docs/seiten/` (Material for MkDocs, German). `build-docs.sh <web root>` builds it in a container
-(`--strict`: broken links fail the build) and switches a relative symlink to the new build (three kept). On this host:
-`deploy/build-docs.sh /opt/stacks/caddy/site/sms-docs`, served by Caddy as `docs.sms.stamm-silberfuechse.de`.
+`docs/mkdocs.yml` + `docs/seiten/` (Material for MkDocs, German). The sms-api image carries the handbook of its version (Dockerfile stage
+`handbook`, `--strict`: broken links fail the image build) and the templates `docs/impressum.html` / `docs/datenschutz.html`.
+
+**Publishing from the app (#97):** Verwaltung → Datenschutz → „Dokumentation veröffentlichen“ (org.admin; with several organizations only
+platform admins) copies the handbook plus imprint and privacy notice, filled with the details entered on the same page (#96,
+`organizations.settings.legal`, `api/src/legal.js`), into `<folder>/builds/<UTC time>/` and switches `<folder>/current` to it (three kept).
+Set up per installation in `.env`: `DOCS_PUBLISH_URL` (public address, shown in the app and used in the pages) and `DOCS_PUBLISH_DIR`
+(host folder mounted at `/var/lib/sms-docs`, writable for uid 1000); without `DOCS_PUBLISH_URL` the card only explains this. Preview without
+publishing: `/api/public/legal/<org slug>/impressum.html`.
+
+**By hand:** `build-docs.sh <web root>` builds the handbook in a container into the same layout and keeps the filled pages of the live build
+(moves the old layout `<web root>` → `<web root>.builds/<time>` over on first use). On this host the web root is
+`/opt/stacks/caddy/site/sms-docs`, served by Caddy as `docs.sms.stamm-silberfuechse.de` (`root /srv/sms-docs/current`); dev publishes to
+`caddy/site/sms-dev-docs`, served at `dev.sms.stamm-silberfuechse.de/doku-vorschau/` for tests.
 
 ## Versions
 
