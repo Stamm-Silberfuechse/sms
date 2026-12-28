@@ -231,6 +231,8 @@ services:
       GATEWAY_RC_PASS: ${GATEWAY_RC_PASS:-}
       GATEWAY_S3_KEY: ${GATEWAY_S3_KEY:-}
       GATEWAY_S3_SECRET: ${GATEWAY_S3_SECRET:-}
+      # publishing the documentation from the app (#97): its public address; empty = this installation does not publish
+      DOCS_PUBLISH_URL: ${DOCS_PUBLISH_URL:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
@@ -257,7 +259,12 @@ services:
       # without it they are lost. DATA_KEY_OLD: previous keys (comma-separated) until `sms-admin.py seal` re-encrypted everything
       DATA_KEY: ${DATA_KEY:?missing in .env}
       DATA_KEY_OLD: ${DATA_KEY_OLD:-}
+    volumes:
+      # where "Dokumentation veröffentlichen" writes (#97): a folder the web server serves (builds/ + current), e.g.
+      # /opt/stacks/caddy/site/sms-docs; without one a volume nobody serves
+      - ${DOCS_PUBLISH_DIR:-docs-publish}:/var/lib/sms-docs
 volumes:
+  docs-publish:
   gateway-data:
   gateway-cache:
   db-data:

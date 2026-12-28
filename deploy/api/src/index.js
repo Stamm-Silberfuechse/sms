@@ -35,6 +35,7 @@ import admin from './routes/admin.js'
 import announcements from './routes/announcements.js'
 import bankImport from './routes/bank-import.js'
 import claims from './routes/claims.js'
+import docsRoutes from './routes/docs.js'
 import documents from './routes/documents.js'
 import finance from './routes/finance.js'
 import flowRoutes from './routes/flows.js'
@@ -179,6 +180,7 @@ await app.register(website, { db })
 await app.register(hooks, { db, push, mailers, authentik, publicUrl, log: app.log })
 await app.register(geo, { geocoderUrl: env.GEOCODER_URL || undefined, userAgent: `SMS member platform (${publicUrl})` })
 await app.register(publicRoutes, { db, storageUrl, serviceKey, publicUrl, authUrl: env.OIDC_ISSUER, docsUrl: env.DOCS_PUBLISH_URL || undefined })
+await app.register(docsRoutes, { db, publicUrl, authUrl: env.OIDC_ISSUER, docsUrl: env.DOCS_PUBLISH_URL || undefined })
 await app.register(videos, { db, storageUrl, serviceKey })
 await app.register(registrations, { db, mailers, verify, vault, publicUrl, storageUrl, serviceKey })
 await app.register(sensitive, { db, vault, authentik })
