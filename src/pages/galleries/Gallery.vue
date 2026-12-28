@@ -40,7 +40,8 @@
 
       <v-card v-if="event" class="mb-4" variant="flat">
         <v-card-text class="d-flex flex-column ga-2">
-          <div class="d-flex flex-wrap ga-4 text-body-large">
+          <!-- date and place each on a line of their own (#101) -->
+          <div class="d-flex flex-column align-start ga-1 text-body-large" data-test="when-where">
             <span class="d-flex align-center ga-2"><v-icon color="primary" icon="mdi-calendar-outline" />{{ formatRange(event) }}</span>
 
             <router-link
