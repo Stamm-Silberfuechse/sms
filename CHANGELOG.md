@@ -4,6 +4,8 @@
 
 - Oben rechts: Statt der Glocke öffnet ein Menü mit drei Punkten „Benachrichtigungen“ und „Feedback“; die Zahl der ungelesenen Benachrichtigungen steht am Menü. Der schwebende Feedback-Knopf unten rechts ist weg. (#106)
 
+- Fundsachen und Chronik & Fotos: Suche und Filter stehen jetzt wie im Protokoll zusammen mit der Liste in einer Karte. (#105)
+
 - Galerie: Datum und Ort stehen jetzt je in einer eigenen Zeile. (#101)
 
 - Sicherheit: Bibliotheken des Servers aktualisiert (HTML- und CSS-Verarbeitung für Mailvorlagen, Mailversand). (#103)

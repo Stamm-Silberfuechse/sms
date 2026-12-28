@@ -8,162 +8,167 @@
       </FundsacheEditDialog>
     </PageTitle>
 
-    <div class="d-flex flex-wrap align-center ga-3 mb-4">
-      <SearchField
-        v-model="search"
-      />
+    <!-- search, filters and the list in one card, as in the Protokoll (#105) -->
+    <v-card data-test="list-card" variant="flat">
+      <div class="d-flex flex-wrap align-center ga-3 pa-4">
+        <SearchField
+          v-model="search"
+        />
 
-      <FilterChips
-        v-model="filter"
-        :items="[
-          { title: 'Noch da', value: 'open' },
-          { title: 'Abgeholt', value: 'claimed' },
-          ...(canWrite ? [{ title: 'Archiv', value: 'archived' }] : []),
-        ]"
-        mandatory
-      />
-    </div>
+        <FilterChips
+          v-model="filter"
+          :items="[
+            { title: 'Noch da', value: 'open' },
+            { title: 'Abgeholt', value: 'claimed' },
+            ...(canWrite ? [{ title: 'Archiv', value: 'archived' }] : []),
+          ]"
+          mandatory
+        />
+      </div>
 
-    <v-progress-linear v-if="loading" class="mb-4" color="primary" indeterminate />
+      <v-progress-linear v-if="loading" color="primary" indeterminate />
 
-    <v-card v-if="!loading && shown.length === 0" variant="flat">
-      <EmptyState icon="mdi-tag-multiple-outline" :text="filter === 'open' ? 'Gerade liegt nichts herum.' : 'Nichts gefunden.'" />
-    </v-card>
+      <EmptyState v-if="!loading && shown.length === 0" icon="mdi-tag-multiple-outline" :text="filter === 'open' ? 'Gerade liegt nichts herum.' : 'Nichts gefunden.'" />
 
-    <MasonryGrid :max-columns="4" :min-column-width="280">
-      <v-card
-        v-for="item in shown"
-        :key="item.id"
-        class="d-flex flex-column"
-        variant="flat"
-      >
-        <v-card-item>
-          <template #prepend>
-            <v-badge color="primary" :content="item.media.length" :model-value="item.media.length > 1">
-              <v-avatar
-                v-if="item.media.length > 0"
-                :aria-label="`Fotos von ${item.title} ansehen`"
-                class="clickable"
-                color="surface-light"
-                data-test="fundsache-photo"
-                role="button"
-                rounded="lg"
-                size="64"
-                tabindex="0"
-                @click="showPhotos(item)"
-                @keydown.enter="showPhotos(item)"
-              >
-                <v-img cover :src="urls[item.media[0]!.thumbnail_path]" />
-              </v-avatar>
+      <!-- MasonryGrid places its cards absolutely across its full width, so the padding sits on a wrapper -->
+      <div v-else class="px-4 pb-4">
+        <MasonryGrid :max-columns="4" :min-column-width="280">
+          <v-card
+            v-for="item in shown"
+            :key="item.id"
+            border
+            class="d-flex flex-column"
+            variant="flat"
+          >
+            <v-card-item>
+              <template #prepend>
+                <v-badge color="primary" :content="item.media.length" :model-value="item.media.length > 1">
+                  <v-avatar
+                    v-if="item.media.length > 0"
+                    :aria-label="`Fotos von ${item.title} ansehen`"
+                    class="clickable"
+                    color="surface-light"
+                    data-test="fundsache-photo"
+                    role="button"
+                    rounded="lg"
+                    size="64"
+                    tabindex="0"
+                    @click="showPhotos(item)"
+                    @keydown.enter="showPhotos(item)"
+                  >
+                    <v-img cover :src="urls[item.media[0]!.thumbnail_path]" />
+                  </v-avatar>
 
-              <v-avatar
-                v-else
-                color="surface-light"
-                rounded="lg"
-                size="64"
-              ><v-icon color="medium-emphasis" icon="mdi-tag-outline" size="36" /></v-avatar>
-            </v-badge>
-          </template>
+                  <v-avatar
+                    v-else
+                    color="surface-light"
+                    rounded="lg"
+                    size="64"
+                  ><v-icon color="medium-emphasis" icon="mdi-tag-outline" size="36" /></v-avatar>
+                </v-badge>
+              </template>
 
-          <v-card-title>{{ item.title }}</v-card-title>
+              <v-card-title>{{ item.title }}</v-card-title>
 
-          <v-card-subtitle>
-            {{ formatDate(item.found_on) }}<span v-if="item.location"> · {{ item.location }}</span>
-          </v-card-subtitle>
-        </v-card-item>
+              <v-card-subtitle>
+                {{ formatDate(item.found_on) }}<span v-if="item.location"> · {{ item.location }}</span>
+              </v-card-subtitle>
+            </v-card-item>
 
-        <v-card-text class="flex-grow-1 pb-2">
-          <p v-if="item.description" class="mb-2">{{ item.description }}</p>
+            <v-card-text class="flex-grow-1 pb-2">
+              <p v-if="item.description" class="mb-2">{{ item.description }}</p>
 
-          <div class="d-flex flex-wrap ga-1">
-            <v-chip
-              v-if="item.claimed"
-              color="success"
-              prepend-icon="mdi-check"
-              size="small"
-              variant="tonal"
-            >Abgeholt</v-chip>
+              <div class="d-flex flex-wrap ga-1">
+                <v-chip
+                  v-if="item.claimed"
+                  color="success"
+                  prepend-icon="mdi-check"
+                  size="small"
+                  variant="tonal"
+                >Abgeholt</v-chip>
 
-            <v-chip
-              v-if="item.owner_reported && !item.claimed"
-              color="info"
-              data-test="owner-reported"
-              prepend-icon="mdi-hand-back-right-outline"
-              size="small"
-              variant="tonal"
-            >Besitzer*in gemeldet</v-chip>
+                <v-chip
+                  v-if="item.owner_reported && !item.claimed"
+                  color="info"
+                  data-test="owner-reported"
+                  prepend-icon="mdi-hand-back-right-outline"
+                  size="small"
+                  variant="tonal"
+                >Besitzer*in gemeldet</v-chip>
 
-            <v-chip
-              v-for="e in item.eventTitles"
-              :key="e"
-              prepend-icon="mdi-calendar-outline"
-              size="small"
-              variant="tonal"
-            >{{ e }}</v-chip>
-          </div>
+                <v-chip
+                  v-for="e in item.eventTitles"
+                  :key="e"
+                  prepend-icon="mdi-calendar-outline"
+                  size="small"
+                  variant="tonal"
+                >{{ e }}</v-chip>
+              </div>
 
-          <!-- who reported: the person themselves and the leadership (the database shows nobody else the reports) -->
-          <div v-if="reportsOf(item).length > 0" class="text-body-small text-medium-emphasis mt-2" data-test="claims">
-            <v-icon icon="mdi-account-check-outline" size="small" />
-            Gemeldet von {{ reportsOf(item).map(c => c.account_id === session.accountId ? 'dir' : c.name || 'unbekannt').join(', ') }}
-          </div>
-        </v-card-text>
+              <!-- who reported: the person themselves and the leadership (the database shows nobody else the reports) -->
+              <div v-if="reportsOf(item).length > 0" class="text-body-small text-medium-emphasis mt-2" data-test="claims">
+                <v-icon icon="mdi-account-check-outline" size="small" />
+                Gemeldet von {{ reportsOf(item).map(c => c.account_id === session.accountId ? 'dir' : c.name || 'unbekannt').join(', ') }}
+              </div>
+            </v-card-text>
 
-        <v-card-actions v-if="canWrite || !item.claimed">
-          <v-btn
-            v-if="!item.claimed && !item.archived && !myReport(item)"
-            data-test="claim"
-            prepend-icon="mdi-hand-back-right-outline"
-            variant="text"
-            @click="report(item)"
-          >Das gehört mir</v-btn>
-
-          <v-btn
-            v-else-if="!item.claimed && myReport(item)"
-            data-test="unclaim"
-            prepend-icon="mdi-undo"
-            variant="text"
-            @click="withdraw(myReport(item)!, item)"
-          >Meldung zurücknehmen</v-btn>
-
-          <v-spacer />
-
-          <v-menu v-if="canWrite">
-            <template #activator="{ props }">
+            <v-card-actions v-if="canWrite || !item.claimed">
               <v-btn
-                aria-label="Mehr"
-                v-bind="props"
-                icon="mdi-dots-vertical"
-                size="small"
+                v-if="!item.claimed && !item.archived && !myReport(item)"
+                data-test="claim"
+                prepend-icon="mdi-hand-back-right-outline"
                 variant="text"
-              />
-            </template>
+                @click="report(item)"
+              >Das gehört mir</v-btn>
 
-            <v-list density="compact">
-              <v-list-item
-                :prepend-icon="item.claimed ? 'mdi-undo' : 'mdi-check'"
-                :title="item.claimed ? 'Doch nicht abgeholt' : 'Abgeholt'"
-                @click="setClaimed(item, !item.claimed)"
-              />
+              <v-btn
+                v-else-if="!item.claimed && myReport(item)"
+                data-test="unclaim"
+                prepend-icon="mdi-undo"
+                variant="text"
+                @click="withdraw(myReport(item)!, item)"
+              >Meldung zurücknehmen</v-btn>
 
-              <FundsacheEditDialog :item="item" @saved="load">
+              <v-spacer />
+
+              <v-menu v-if="canWrite">
                 <template #activator="{ props }">
-                  <v-list-item v-bind="props" prepend-icon="mdi-pencil-outline" title="Bearbeiten" />
+                  <v-btn
+                    aria-label="Mehr"
+                    v-bind="props"
+                    icon="mdi-dots-vertical"
+                    size="small"
+                    variant="text"
+                  />
                 </template>
-              </FundsacheEditDialog>
 
-              <v-list-item
-                :prepend-icon="item.archived ? 'mdi-archive-arrow-up-outline' : 'mdi-archive-outline'"
-                :title="item.archived ? 'Aus dem Archiv holen' : 'Archivieren'"
-                @click="setArchived(item, !item.archived)"
-              />
+                <v-list density="compact">
+                  <v-list-item
+                    :prepend-icon="item.claimed ? 'mdi-undo' : 'mdi-check'"
+                    :title="item.claimed ? 'Doch nicht abgeholt' : 'Abgeholt'"
+                    @click="setClaimed(item, !item.claimed)"
+                  />
 
-              <v-list-item prepend-icon="mdi-delete-outline" title="Löschen" @click="remove(item)" />
-            </v-list>
-          </v-menu>
-        </v-card-actions>
-      </v-card>
-    </MasonryGrid>
+                  <FundsacheEditDialog :item="item" @saved="load">
+                    <template #activator="{ props }">
+                      <v-list-item v-bind="props" prepend-icon="mdi-pencil-outline" title="Bearbeiten" />
+                    </template>
+                  </FundsacheEditDialog>
+
+                  <v-list-item
+                    :prepend-icon="item.archived ? 'mdi-archive-arrow-up-outline' : 'mdi-archive-outline'"
+                    :title="item.archived ? 'Aus dem Archiv holen' : 'Archivieren'"
+                    @click="setArchived(item, !item.archived)"
+                  />
+
+                  <v-list-item prepend-icon="mdi-delete-outline" title="Löschen" @click="remove(item)" />
+                </v-list>
+              </v-menu>
+            </v-card-actions>
+          </v-card>
+        </MasonryGrid>
+      </div>
+    </v-card>
 
     <PhotoLightbox
       v-model="gallery"
