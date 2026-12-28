@@ -76,71 +76,70 @@
       </v-card-text>
     </v-card>
 
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <SearchField
-        v-model="filter.search"
-      />
+    <!-- search, filters and the entries in one card, as in the Protokoll (#105) -->
+    <v-card data-test="list-card" variant="flat">
+      <div class="d-flex flex-wrap align-center ga-2 pa-4">
+        <SearchField
+          v-model="filter.search"
+        />
 
-      <v-switch
-        v-model="filter.onlyPhotos"
-        density="compact"
-        hide-details
-        label="Nur mit Fotos"
-      />
+        <v-switch
+          v-model="filter.onlyPhotos"
+          density="compact"
+          hide-details
+          label="Nur mit Fotos"
+        />
 
-      <v-switch
-        v-model="filter.onlyReports"
-        density="compact"
-        hide-details
-        label="Mit Bericht"
-      />
+        <v-switch
+          v-model="filter.onlyReports"
+          density="compact"
+          hide-details
+          label="Mit Bericht"
+        />
 
-      <v-spacer />
+        <v-spacer />
 
-      <v-btn
-        :prepend-icon="filter.newestFirst ? 'mdi-sort-calendar-descending' : 'mdi-sort-calendar-ascending'"
-        variant="text"
-        @click="filter.newestFirst = !filter.newestFirst"
+        <v-btn
+          :prepend-icon="filter.newestFirst ? 'mdi-sort-calendar-descending' : 'mdi-sort-calendar-ascending'"
+          variant="text"
+          @click="filter.newestFirst = !filter.newestFirst"
+        >
+          {{ filter.newestFirst ? 'Neueste zuerst' : 'Älteste zuerst' }}
+        </v-btn>
+
+        <v-btn-toggle v-model="view" density="comfortable" mandatory variant="outlined">
+          <v-btn aria-label="Liste" icon="mdi-format-list-bulleted" value="list" />
+          <v-btn aria-label="Kacheln" icon="mdi-view-grid-outline" value="tiles" />
+        </v-btn-toggle>
+      </div>
+
+      <v-chip-group
+        v-if="groupOptions.length > 0"
+        v-model="selectedGroups"
+        class="px-4 pb-2"
+        color="primary"
+        multiple
       >
-        {{ filter.newestFirst ? 'Neueste zuerst' : 'Älteste zuerst' }}
-      </v-btn>
+        <v-chip
+          v-for="g in groupOptions"
+          :key="g.id"
+          filter
+          :value="g.id"
+          variant="tonal"
+        >
+          {{ g.name }}
+        </v-chip>
+      </v-chip-group>
 
-      <v-btn-toggle v-model="view" density="comfortable" mandatory variant="outlined">
-        <v-btn aria-label="Liste" icon="mdi-format-list-bulleted" value="list" />
-        <v-btn aria-label="Kacheln" icon="mdi-view-grid-outline" value="tiles" />
-      </v-btn-toggle>
-    </div>
+      <v-progress-linear v-if="loading" color="primary" indeterminate />
 
-    <v-chip-group
-      v-if="groupOptions.length > 0"
-      v-model="selectedGroups"
-      class="mb-2"
-      color="primary"
-      multiple
-    >
-      <v-chip
-        v-for="g in groupOptions"
-        :key="g.id"
-        filter
-        :value="g.id"
-        variant="tonal"
-      >
-        {{ g.name }}
-      </v-chip>
-    </v-chip-group>
+      <EmptyState
+        v-else-if="shown.length === 0"
+        icon="mdi-book-open-page-variant-outline"
+        :text="entries.length === 0 ? `Für ${year ?? 'dieses Jahr'} ist noch nichts eingetragen.` : 'Keine Einträge mit diesen Filtern.'"
+      />
 
-    <v-progress-linear v-if="loading" class="mb-4" color="primary" indeterminate />
-
-    <v-card v-else-if="shown.length === 0" class="pa-8 text-center" variant="flat">
-      <v-icon class="mb-2" color="medium-emphasis" icon="mdi-book-open-page-variant-outline" size="48" />
-
-      <p class="text-medium-emphasis">
-        {{ entries.length === 0 ? `Für ${year ?? 'dieses Jahr'} ist noch nichts eingetragen.` : 'Keine Einträge mit diesen Filtern.' }}
-      </p>
-    </v-card>
-
-    <v-card v-else-if="view === 'list'" variant="flat">
-      <v-list lines="two">
+      <v-list v-else-if="view === 'list'" lines="two">
         <template v-for="m in months" :key="m.month">
           <v-list-subheader class="text-capitalize">{{ m.month }}</v-list-subheader>
 
@@ -179,40 +178,41 @@
           </v-list-item>
         </template>
       </v-list>
-    </v-card>
 
-    <v-row v-else>
-      <v-col
-        v-for="e in shown"
-        :key="e.event_id"
-        cols="12"
-        lg="3"
-        md="4"
-        sm="6"
-      >
-        <v-card
-          class="h-100"
-          data-test="chronik-entry"
-          hover
-          :to="target(e)"
-          variant="flat"
+      <v-row v-else class="px-4 pb-4">
+        <v-col
+          v-for="e in shown"
+          :key="e.event_id"
+          cols="12"
+          lg="3"
+          md="4"
+          sm="6"
         >
-          <v-img v-if="e.cover_path && urls[e.cover_path]" cover height="180" :src="urls[e.cover_path]" />
+          <v-card
+            border
+            class="h-100"
+            data-test="chronik-entry"
+            hover
+            :to="target(e)"
+            variant="flat"
+          >
+            <v-img v-if="e.cover_path && urls[e.cover_path]" cover height="180" :src="urls[e.cover_path]" />
 
-          <div v-else class="d-flex align-center justify-center bg-surface-light" style="height: 180px;">
-            <v-icon color="medium-emphasis" icon="mdi-image-outline" size="48" />
-          </div>
+            <div v-else class="d-flex align-center justify-center bg-surface-light" style="height: 180px;">
+              <v-icon color="medium-emphasis" icon="mdi-image-outline" size="48" />
+            </div>
 
-          <v-card-item>
-            <v-card-title>{{ e.title }}</v-card-title>
+            <v-card-item>
+              <v-card-title>{{ e.title }}</v-card-title>
 
-            <v-card-subtitle>
-              {{ formatRange(e) }}<span v-if="e.photo_count > 0"> · {{ e.photo_count }} {{ e.photo_count === 1 ? 'Foto' : 'Fotos' }}</span>
-            </v-card-subtitle>
-          </v-card-item>
-        </v-card>
-      </v-col>
-    </v-row>
+              <v-card-subtitle>
+                {{ formatRange(e) }}<span v-if="e.photo_count > 0"> · {{ e.photo_count }} {{ e.photo_count === 1 ? 'Foto' : 'Fotos' }}</span>
+              </v-card-subtitle>
+            </v-card-item>
+          </v-card>
+        </v-col>
+      </v-row>
+    </v-card>
   </v-container>
 </template>
 
@@ -223,6 +223,7 @@
   import PageTitle from '@/components/PageTitle.vue'
   // The Chronik: the organization's history year by year (events with their photos and reports), like the
   // website's "Chronik & Fotos". Which events appear is decided per calendar and per event (in_chronik).
+  import EmptyState from '@/components/ui/EmptyState.vue'
   import SearchField from '@/components/ui/SearchField.vue'
   import { useNotify } from '@/composables/notify'
   import { describeError, supabase } from '@/plugins/supabase'
