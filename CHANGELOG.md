@@ -4,6 +4,8 @@
 
 - Mail: Sind unter Verwaltung → Organisation → Mail Einstellungen ohne Server gespeichert, verschickt das SMS jetzt über die Einstellungen des Servers, statt stillschweigend nichts zu verschicken. Die Seite warnt, solange Mails nur im Testmodus laufen, und beim Versenden eines Newsletters steht es schon im Bestätigungsdialog. (#110)
 
+- Mailvorlagen: Die eingebaute Vorlage hat jetzt auch eine dunkle Fassung für Mailprogramme im dunklen Modus, mit der dunklen Hauptfarbe der Organisation (neuer Platzhalter `{{farbe_dunkel}}`). Die Vorschauen im Vorlagen-Editor und beim Newsletter lassen sich auf Hell oder Dunkel stellen. Eigene Vorlagen bleiben unverändert. (#114)
+
 - Handy: Oben rechts steht jetzt die Lupe links und das Menü mit den drei Punkten ganz rechts. (#112)
 
 - Oben rechts: Statt der Glocke öffnet ein Menü mit drei Punkten „Benachrichtigungen“ und „Feedback“; die Zahl der ungelesenen Benachrichtigungen steht am Menü. Der schwebende Feedback-Knopf unten rechts ist weg. (#106)
