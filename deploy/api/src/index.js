@@ -72,9 +72,10 @@ function required (name) {
 const verify = createVerifier({ issuer: required('OIDC_ISSUER'), clientId: env.OIDC_CLIENT_ID ?? 'sms' })
 const db = createDb(required('DATABASE_URL'))
 // mail: per organization (mail_settings), the SMTP settings of .env as the fallback
+// a login name without a password is incomplete (the beta enters its password in the app): test mode, not failing sends (#110)
 const fallbackMail = {
   host: env.SMTP_HOST, port: Number(env.SMTP_PORT ?? 587), user: env.SMTP_USER, password: env.SMTP_PASSWORD,
-  dryRun: env.MAIL_DRY_RUN === 'true',
+  dryRun: env.MAIL_DRY_RUN === 'true' || Boolean(env.SMTP_USER && !env.SMTP_PASSWORD),
 }
 const secrets = createSecrets(env.SETTINGS_KEY)
 // health and bank data: without the key nothing sensitive can be read or stored
@@ -235,6 +236,9 @@ setInterval(registrationCheck, 2 * 60 * 1000)
 setTimeout(() => retention().catch(error => app.log.error({ err: error.message }, 'retention failed')), 60_000)
 setInterval(() => retention().catch(error => app.log.error({ err: error.message }, 'retention failed')), 24 * 3600 * 1000)
 
+// the fallback from .env is checked only when it really sends; an incomplete one runs in test mode (#110)
 if (!mailer.dryRun) {
   mailer.verify().then(() => app.log.info('SMTP login ok'), error => app.log.error({ err: error.message }, 'SMTP login failed'))
+} else if (env.MAIL_DRY_RUN !== 'true' && env.SMTP_HOST) {
+  app.log.info('SMTP fallback from .env has no password: test mode; organizations enter their mail server in the app (Verwaltung → Organisation → Mail)')
 }

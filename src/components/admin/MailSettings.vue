@@ -1,14 +1,27 @@
 <template>
   <v-form ref="form" class="pa-4 pa-sm-6" @submit.prevent="save">
     <v-alert
-      v-if="loaded && !server.configured"
+      v-if="loaded && !delivery.own"
       class="mb-4"
+      data-test="mail-fallback"
       density="compact"
       type="info"
       variant="tonal"
     >
-      Noch kein eigener Mailserver: Mails gehen über die Einstellungen des Servers
-      ({{ fallback.host || 'keiner eingetragen' }}{{ fallback.dry_run ? ', Testmodus' : '' }}).
+      Kein eigener Mailserver eingetragen: Mails gehen über die Einstellungen des Servers
+      ({{ delivery.host || 'keiner eingetragen' }}).
+    </v-alert>
+
+    <v-alert
+      v-if="loaded && delivery.dry_run"
+      class="mb-4"
+      data-test="mail-dry-run"
+      density="compact"
+      type="warning"
+      variant="tonal"
+    >
+      Testmodus: Es wird nichts wirklich verschickt. Newsletter, Einladungen und Benachrichtigungen werden nur als versendet
+      markiert.{{ delivery.own ? ' Schalte unten den Testmodus aus.' : ' Trage unten einen Mailserver ein.' }}
     </v-alert>
 
     <div class="form-grid">
@@ -81,7 +94,8 @@
         v-model="server.dry_run"
         class="full"
         color="warning"
-        hint="Die Adressen werden ermittelt und Mails als versendet markiert, aber nichts verlässt den Server."
+        :disabled="!server.host"
+        :hint="server.host ? 'Die Adressen werden ermittelt und Mails als versendet markiert, aber nichts verlässt den Server.' : 'Gilt nur für einen eigenen Mailserver; ohne ihn entscheiden die Einstellungen des Servers.'"
         label="Testmodus (nichts wirklich versenden)"
         persistent-hint
       />
@@ -176,7 +190,7 @@
   const server = reactive<Server>({
     configured: false, host: '', port: 587, security: 'starttls', username: '', has_password: false, password_readable: true, dry_run: true, reply_to: '',
   })
-  const fallback = ref({ host: '', dry_run: true })
+  const delivery = ref({ own: false, host: '', dry_run: true })
   const password = ref('')
   const removePassword = ref(false)
   const testResult = ref<{ ok: boolean, text: string } | null>(null)
@@ -205,16 +219,16 @@
     const orgId = session.org!.id
     const [org, settings] = await Promise.all([
       supabase.from('organizations').select('name, settings').eq('id', orgId).single(),
-      api<Server & { fallback: { host: string, dry_run: boolean } }>(`/admin/mail-settings?org=${orgId}`).catch(() => null),
+      api<Server & { fallback: { host: string, dry_run: boolean }, delivery: { own: boolean, host: string, dry_run: boolean } }>(`/admin/mail-settings?org=${orgId}`).catch(() => null),
     ])
     senders.value = (org.data?.settings?.mail_senders ?? []).map((s: object) => ({ ...s }))
     if (senders.value.length === 0) {
       senders.value.push({ key: '', name: org.data?.name ?? '', address: '' })
     }
     if (settings) {
-      const { fallback: f, ...rest } = settings
+      const { fallback: _fallback, delivery: d, ...rest } = settings
       Object.assign(server, rest)
-      fallback.value = f
+      delivery.value = d
     }
     password.value = ''
     removePassword.value = false

@@ -26,7 +26,10 @@ export default async function mailSettings (app, { db, mailers, secrets, fallbac
     const org = req.query.org
     await allowed(req, org)
     const row = await mailers.settingsOf(org)
-    return { ...view(row), fallback: { host: fallback.host || '', dry_run: fallback.dryRun || !fallback.host }, can_store_password: secrets.configured }
+    const fb = { host: fallback.host || '', dry_run: fallback.dryRun || !fallback.host }
+    // how mail actually goes out now: settings without a server use the fallback (same rule as mailers.forOrg, #110)
+    const delivery = row?.host ? { own: true, host: row.host, dry_run: row.dry_run } : { own: false, ...fb }
+    return { ...view(row), fallback: fb, delivery, can_store_password: secrets.configured }
   })
 
   app.put('/api/admin/mail-settings', async req => {

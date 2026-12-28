@@ -38,7 +38,8 @@ export default async function mails (app, { db, mailers, storageUrl, serviceKey,
       }
       return { m, html: await mailHtml(tx, m, m) }
     })
-    return { html: row.html }
+    // whether sending would really send (shown before sending, #110)
+    return { html: row.html, dry_run: (await mailers.forOrg(row.m.organization_id)).dryRun }
   })
 
   /** the HTML that goes out: the mail's text in its template */

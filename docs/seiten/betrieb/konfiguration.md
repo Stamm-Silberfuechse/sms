@@ -57,7 +57,7 @@ Aufruf ist wiederholbar; was in der App ergänzt wurde, bleibt. Erst `--check` z
 | `DATA_KEY_OLD` | frühere Schlüssel (Komma-getrennt), bis `seal` alles umgestellt hat |
 | `SETTINGS_KEY` | Schlüssel für gespeicherte Zugangsdaten (SMTP, Speicher) |
 | `MAIL_DRY_RUN` | `true`: Mails werden nur protokolliert, nicht versendet |
-| `SMTP_*` | Rückfall-Mailserver, falls die Organisation keinen eigenen eingetragen hat |
+| `SMTP_*` | Rückfall-Mailserver, falls die Organisation keinen eigenen eingetragen hat (auch bei gespeicherten Einstellungen ohne Server). Mit Anmeldename, aber ohne Passwort gilt er als unvollständig und läuft im Testmodus (dann muss die Organisation ihren Mailserver in der App eintragen). |
 | `STORAGE_BACKEND` | `file` (lokales Volume) oder über das Gateway; das Speicherziel wird dann in der App gewählt |
 | `AUTHENTIK_API_TOKEN` | Token des Dienstkontos (schreibt `provision`) |
 
