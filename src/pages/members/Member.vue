@@ -329,7 +329,7 @@
       required: true,
       items: Object.entries(STATUS_LABELS).map(([value, { label }]) => ({ value, title: label })),
     }),
-    field('member_no', 'Mitgliedsnummer', 'number'),
+    field('member_no', 'Mitgliedsnummer', 'number', { readonly: true, hint: 'Vom SMS vergeben, nicht änderbar' }),
     field('member_since', 'Mitglied seit', 'date'),
     field('member_until', 'Mitglied bis', 'date'),
   ]
@@ -380,7 +380,7 @@
   }
 
   async function saveGeneral (values: Record<string, unknown>): Promise<boolean> {
-    const columns = [...baseFields, ...(session.can('persons.write') ? membershipFields : [])].map(f => f.key)
+    const columns = [...baseFields, ...(session.can('persons.write') ? membershipFields : [])].filter(f => !f.readonly).map(f => f.key)
     const row: Record<string, unknown> = Object.fromEntries(columns.map(k => [k, values[k] ?? null]))
     row.custom = { ...person.value!.custom, ...Object.fromEntries(customFields.value.map(f => [f.key, values[f.key] ?? null])) }
     const { error } = await supabase.from('persons').update(row).eq('id', id.value)

@@ -37,6 +37,16 @@
   />
 
   <v-text-field
+    v-else-if="field.readonly"
+    :hint="field.hint"
+    :label="field.label"
+    :model-value="asValue ?? '–'"
+    persistent-hint
+    prepend-inner-icon="mdi-lock-outline"
+    readonly
+  />
+
+  <v-text-field
     v-else
     :label="field.label"
     :model-value="asValue"
