@@ -65,7 +65,9 @@ console.log('2. T-12: wrong passwords in the app\'s flow runner')
   }
   check(runs.every(seen => seen.length <= 5 && seen.at(-1) !== 'ak-stage-password'), 'a run ends after at most five wrong passwords', JSON.stringify(runs))
   const blocked = await call('POST', '/api/account/security')
-  check(blocked.status === 429, 'after eight refused passwords the login is blocked for a while, also in a new session', `${blocked.status} ${blocked.body.error ?? ''}`)
+  // whichever counts first locks: sms-api after eight refused passwords (429), or Authentik's reputation gate after five (S-5)
+  const locked = blocked.status === 429 || (blocked.status === 200 && blocked.body.challenge?.component === 'ak-stage-access-denied')
+  check(locked, 'after the refused passwords the login is blocked for a while, also in a new session', `${blocked.status} ${blocked.body.error ?? blocked.body.challenge?.component ?? ''}`)
   await page.context().close()
 }
 

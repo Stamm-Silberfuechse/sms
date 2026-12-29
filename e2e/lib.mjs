@@ -59,8 +59,27 @@ export async function signIn (browser, account, viewport = DESKTOP, landing = 'W
   await page.locator('input[name=uidField]').waitFor({ state: 'detached', timeout: 20_000 })
   await page.locator('input[name=password]').fill(account.password)
   await page.locator('button[type=submit]').first().click()
+  if (account.mfa) {
+    // accounts with a role have a second factor (#117): Authentik asks for one of their static codes
+    const code = page.locator('input[name=code]')
+    await code.waitFor({ timeout: 20_000 })
+    await code.fill(nextCode(account))
+    await page.locator('button[type=submit]').first().click()
+  }
   await page.getByText(landing).waitFor({ timeout: 30_000 })
   return { page, errors }
+}
+
+/** the next unused static code of an account; a sign-in uses one up, so the count lives in a file shared by all specs of a run */
+export function nextCode (account) {
+  fs.mkdirSync('/w/mfa', { recursive: true })
+  const file = `/w/mfa/${account.email}`
+  const used = fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0
+  if (used >= account.mfa.length) {
+    throw new Error(`no static codes left for ${account.email}`)
+  }
+  fs.writeFileSync(file, String(used + 1))
+  return account.mfa[used]
 }
 
 /** a PostgREST GET as the signed-in user */

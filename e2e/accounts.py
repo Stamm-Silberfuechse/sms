@@ -4,7 +4,10 @@
     AUTHENTIK_ADMIN_TOKEN=... python3 e2e/accounts.py create OUT.json   accounts + env.json for the specs
     AUTHENTIK_ADMIN_TOKEN=... python3 e2e/accounts.py cleanup           delete accounts, test data and files
 
-Accounts are recognizable by their email (sms-e2e-*@example.invalid). While the platform is
+Accounts are recognizable by their email (sms-e2e-*@example.invalid). Accounts with a role get a second factor (static one-time
+codes, created with `ak shell` in the Authentik container, since the admin API only adds devices to the caller), so they may read
+health and bank data of others (#117); so does `parent`, who leads a group (Fahrtenmappe); `other`, `nobody` and `nomfa` have
+none (`other` checks that the own household stays readable without one). While the platform is
 restricted (development), they join "SMS Dev Testzugang" (app access without admin rights). Needs the placeholder
 data (the parent is linked to the person with import ref person-h1-g1).
 """
@@ -29,6 +32,8 @@ ACCOUNTS = {
     'kasse': ('Karl Kassenwart', ['SMS Silberfüchse: Kassenwart']),
     'pruefer': ('Paula Prüfer', ['SMS Silberfüchse: Kassenprüfer']),
     'helper': ('Hanna Helfer', ['SMS Silberfüchse: Helfer']),
+    # the Administration's rights, but no second factor: health and bank data of others stay closed (#117)
+    'nomfa': ('Norbert Ohnefaktor', ['SMS Silberfüchse: Administrator']),
     'parent': ('Erika Elternteil', []),
     'other': ('Olga Anderer', []),
     # signed in, but belongs to no member and has no role
@@ -46,6 +51,10 @@ def env_file():
 
 
 ENV = env_file()
+# accounts without a second factor; each other one gets MFA_TOKENS static codes (a sign-in uses one up)
+NO_MFA = {'other', 'nobody', 'nomfa'}
+MFA_TOKENS = 400
+AUTHENTIK_CONTAINER = os.environ.get('AUTHENTIK_CONTAINER', 'authentik-server-1')
 AUTH = ENV['AUTHENTIK_URL']
 
 
@@ -112,6 +121,27 @@ def storage_delete(bucket, names):
         urllib.request.urlopen(req)
 
 
+def add_static_codes(emails):
+    """static one-time codes for each login; returns {email: [codes]}"""
+    script = f"""
+import json, secrets
+from authentik.core.models import User
+from authentik.stages.authenticator_static.models import StaticDevice, StaticToken
+out = {{}}
+for email in {json.dumps(sorted(emails))}:
+    device = StaticDevice.objects.create(user=User.objects.get(username=email), name="e2e", confirmed=True)
+    codes = [secrets.token_hex(6) for _ in range({MFA_TOKENS})]
+    StaticToken.objects.bulk_create([StaticToken(device=device, token=c) for c in codes])
+    out[email] = codes
+print("CODES" + json.dumps(out))
+"""
+    res = subprocess.run(
+        ['docker', 'exec', '-i', AUTHENTIK_CONTAINER, 'ak', 'shell'], input=script, capture_output=True, text=True, check=True
+    )
+    line = next(x for x in res.stdout.splitlines() if x.startswith('CODES'))
+    return json.loads(line[len('CODES') :])
+
+
 def create(out):
     cleanup()
     groups = {g['name']: g['pk'] for g in ak('GET', '/core/groups/?page_size=200&include_users=false')['results']}
@@ -133,6 +163,10 @@ def create(out):
         password = secrets.token_urlsafe(18)
         ak('POST', f'/core/users/{user["pk"]}/set_password/', {'password': password})
         accounts[key] = {'email': email, 'password': password, 'name': name}
+    codes = add_static_codes([a['email'] for k, a in accounts.items() if k not in NO_MFA])
+    for a in accounts.values():
+        if a['email'] in codes:
+            a['mfa'] = codes[a['email']]
     subprocess.run(
         [sys.executable, str(DEPLOY / 'sms-admin.py'), 'link', ORG, 'person-h1-g1', accounts['parent']['email']],
         check=True,

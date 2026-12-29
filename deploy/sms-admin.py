@@ -407,6 +407,7 @@ def ensure_platform_account(ak: 'Authentik', role_group_pks: list, check: bool, 
         ('AUTHENTIK_ACCESS_GROUP', access_group or ''),
         ('AUTHENTIK_PENDING_GROUP', pending_group),
         ('AUTHENTIK_REGISTRATION_FLOW', registration_flow),
+        ('REQUIRE_MFA', 'false' if ak_cfg.get('require_mfa') is False else 'true'),
     ):
         if read_env().get(key, '') != value:
             set_env(key, value)

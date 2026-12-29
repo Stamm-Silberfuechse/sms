@@ -1,7 +1,9 @@
 export class HttpError extends Error {
-  constructor (status, message) {
+  /** reason: a machine-readable code for the app (e.g. mfa_required), sent next to the message */
+  constructor (status, message, reason = undefined) {
     super(message)
     this.status = status
+    this.reason = reason
   }
 }
 

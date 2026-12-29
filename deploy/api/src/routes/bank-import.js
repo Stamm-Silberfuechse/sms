@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { dueCandidates, entryCandidates } from '../bank-match.js'
 import { fingerprints, parseStatement, StatementError } from '../bank-statements.js'
 import { HttpError } from '../errors.js'
+import { createMfa } from '../mfa.js'
 import { context, openObject, personRow } from '../vault.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -17,7 +18,7 @@ const MAX_FILE = 5 * 1024 * 1024
 
 const ibanContext = (org, id) => context(org, 'ledger-bank', 'iban', id)
 
-export default async function bankImport (app, { db, vault }) {
+export default async function bankImport (app, { db, vault, mfa = createMfa({ required: false }) }) {
   app.addContentTypeParser(
     ['application/octet-stream', 'text/csv', 'application/xml', 'text/xml'],
     { parseAs: 'buffer', bodyLimit: MAX_FILE + 1024 },
@@ -133,7 +134,8 @@ export default async function bankImport (app, { db, vault }) {
         fees = false
       }
       const persons = [...new Set(dues.filter(d => !d.paid).map(d => d.person_id).filter(Boolean))]
-      const banks = persons.length > 0 && lines.some(l => l.iban)
+      // members' IBANs are compared only after a sign-in with a second factor (#117); suggestions by name and amount stay
+      const banks = mfa.ok(req.claims) && persons.length > 0 && lines.some(l => l.iban)
         ? await tx`select person_id, data from public.person_details where organization_id = ${org} and section = 'bank' and person_id = any (${persons}::uuid[])`
         : []
       return { lines, imports, entries, dues, banks, fees }

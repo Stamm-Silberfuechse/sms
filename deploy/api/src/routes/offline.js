@@ -7,6 +7,7 @@
 //   GET  /api/offline/events/:id/incidents              -> the event's incidents (#285), opened
 //   POST /api/offline/events/:id/incidents   {id, person_id?, registration_id?, person_name, occurred_at, text}   note one
 import { HttpError } from '../errors.js'
+import { createMfa } from '../mfa.js'
 import { variantName } from '../thumbs.js'
 import { context, openObject, personRow } from '../vault.js'
 import { openRegistration } from './sensitive.js'
@@ -42,7 +43,7 @@ export function openBundle (vault, bundle) {
   return { bundle: { ...bundle, participants, incidents }, unreadable }
 }
 
-export default async function offline (app, { db, vault, storageUrl, serviceKey }) {
+export default async function offline (app, { db, vault, storageUrl, serviceKey, mfa = createMfa({ required: false }) }) {
   const headers = { authorization: `Bearer ${serviceKey}`, apikey: serviceKey }
 
   /** the 128 px copy of an avatar as a data URL; none when there is no copy (the original is not sent: too large) */
@@ -68,8 +69,10 @@ export default async function offline (app, { db, vault, storageUrl, serviceKey 
     }
   }
 
+  // the participants' health data and the incidents: only after a sign-in with a second factor (#117); noting an incident stays open
   app.post('/api/offline/events/:id/bundle', async req => {
     needVault()
+    mfa.need(req.claims)
     if (!UUID.test(req.params.id)) {
       throw new HttpError(400, 'Ungültige Anfrage.')
     }
@@ -112,6 +115,7 @@ export default async function offline (app, { db, vault, storageUrl, serviceKey 
   }
 
   app.get('/api/offline/events/:id/incidents', async req => {
+    mfa.need(req.claims)
     if (!UUID.test(req.params.id)) {
       throw new HttpError(400, 'Ungültige Anfrage.')
     }

@@ -78,6 +78,12 @@ export async function login (returnTo = '/') {
   await manager.signinRedirect({ state: { returnTo } })
 }
 
+/** a new sign-in even with a running Authentik session (prompt=login), e.g. to add the second factor to the token (#117) */
+export async function loginAgain (returnTo = '/') {
+  sessionStorage.removeItem(LOGGED_OUT_KEY)
+  await manager.signinRedirect({ state: { returnTo }, prompt: 'login' })
+}
+
 /** Completes the redirect from Authentik; returns where the user wanted to go. */
 export async function completeLogin (): Promise<string> {
   const user = await manager.signinRedirectCallback()

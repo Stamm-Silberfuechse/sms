@@ -258,6 +258,8 @@ services:
       # health and bank data are stored encrypted with this key (docs/privacy.md); keep a copy outside the server,
       # without it they are lost. DATA_KEY_OLD: previous keys (comma-separated) until `sms-admin.py seal` re-encrypted everything
       DATA_KEY: ${DATA_KEY:?missing in .env}
+      # health and bank data of others only after a sign-in with a second factor (#117); platform.authentik.require_mfa
+      REQUIRE_MFA: ${REQUIRE_MFA:-true}
       DATA_KEY_OLD: ${DATA_KEY_OLD:-}
     volumes:
       # where "Dokumentation veröffentlichen" writes (#97): a folder the web server serves (builds/ + current), e.g.

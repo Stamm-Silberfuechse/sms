@@ -1,13 +1,23 @@
 // Calls to sms-api (/api on the app's own origin), with the user's Authentik token.
 import { trackedFetch } from '@/composables/connection'
+import { askForMfa } from '@/composables/mfa'
 import { accessToken } from '@/plugins/auth'
 import { isNetworkError, OFFLINE_MESSAGE } from '@/utils/offline'
 import { authHeaders } from '@/utils/viewAs'
 
 export class ApiError extends Error {
-  constructor (public status: number, message: string) {
+  /** code: a machine-readable reason from sms-api, e.g. mfa_required (#117) */
+  constructor (public status: number, message: string, public code?: string) {
     super(message)
   }
+}
+
+/** the error of a failed answer; a missing second factor also opens MfaDialog */
+function failure (status: number, body: { error?: string, code?: string }, fallback: string): ApiError {
+  if (body.code === 'mfa_required') {
+    askForMfa()
+  }
+  return new ApiError(status, body.error ?? fallback, body.code)
 }
 
 export async function api<T> (path: string, init: RequestInit = {}): Promise<T> {
@@ -24,7 +34,7 @@ export async function api<T> (path: string, init: RequestInit = {}): Promise<T> 
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new ApiError(res.status, body.error ?? 'Das hat nicht geklappt. Bitte versuch es noch einmal.')
+    throw failure(res.status, body, 'Das hat nicht geklappt. Bitte versuch es noch einmal.')
   }
   return body as T
 }
@@ -35,7 +45,7 @@ export async function apiDownload (path: string, fallbackName: string): Promise<
   const res = await trackedFetch(`/api${path}`, { headers: authHeaders(token) })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new ApiError(res.status, body.error ?? 'Herunterladen fehlgeschlagen.')
+    throw failure(res.status, body, 'Herunterladen fehlgeschlagen.')
   }
   const name = fileNameOf(res.headers.get('content-disposition')) ?? fallbackName
   const url = URL.createObjectURL(await res.blob())
@@ -67,7 +77,7 @@ export async function apiUpload<T> (path: string, file: Blob): Promise<T> {
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new ApiError(res.status, body.error ?? 'Hochladen fehlgeschlagen.')
+    throw failure(res.status, body, 'Hochladen fehlgeschlagen.')
   }
   return body as T
 }
@@ -81,7 +91,7 @@ export async function apiView (path: string): Promise<void> {
     const res = await trackedFetch(`/api${path}`, { headers: authHeaders(token) })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      throw new ApiError(res.status, body.error ?? 'Öffnen fehlgeschlagen.')
+      throw failure(res.status, body, 'Öffnen fehlgeschlagen.')
     }
     const url = URL.createObjectURL(await res.blob())
     if (tab) {
@@ -102,7 +112,7 @@ export async function apiImage (path: string): Promise<{ url: string, signedAt: 
   const res = await trackedFetch(`/api${path}`, { headers: authHeaders(token) })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new ApiError(res.status, body.error ?? 'Das Bild lässt sich nicht öffnen.')
+    throw failure(res.status, body, 'Das Bild lässt sich nicht öffnen.')
   }
   return { url: URL.createObjectURL(await res.blob()), signedAt: res.headers.get('x-signed-at') ?? '' }
 }
