@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht
 
-- Mitgliedsnummer: Das SMS vergibt sie nur beim Anlegen eines Mitglieds (fortlaufend, eindeutig, positive Zahl), danach lässt sie sich nicht mehr ändern; im Dialog „Allgemein bearbeiten“ wird sie nur noch angezeigt. Wer ohne Mitgliedschaft angelegt wurde, bekommt auch später keine. Der Import aus einem alten System übernimmt die bisherigen Nummern. (#132)
+- Mitgliedsnummer: Das SMS vergibt sie selbst, sobald eine Person Mitglied wird (fortlaufend, eindeutig, positive Zahl), danach lässt sie sich nicht mehr ändern; im Dialog „Allgemein bearbeiten“ wird sie nur noch angezeigt. Der Import aus einem alten System übernimmt die bisherigen Nummern. (#132, #134)
 
 - Mail-Einstellungen: Name und Adresse der Absender stehen jetzt in denselben Spalten wie die übrigen Felder, der Entfernen-Knopf sitzt im Adressfeld. Auf dem Handy trennt eine Linie die Paare. (#124)
 

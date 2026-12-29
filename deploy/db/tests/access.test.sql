@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select set_config('sms.via_api', 'on', true);  -- writes of encrypted columns as sms-api does them (#12)
-select plan(55);
+select plan(57);
 
 -- ---------------------------------------------------------------------------------------------
 -- Fixture: two organizations; families, a group leader, role holders
@@ -69,7 +69,9 @@ insert into persons (organization_id, first_name, last_name, status) values (pg_
   returning id as parent_id \gset
 select is((select member_no from persons where id = :'parent_id'), null, 'non-members (e.g. parents) get no member number');
 update persons set status = 'active' where id = :'parent_id';
-select is((select member_no from persons where id = :'parent_id'), null, 'and none when they join later: numbers come only with creating a member (#132)');
+select is((select member_no from persons where id = :'parent_id'), 106, 'and get the next one when they join (#134)');
+update persons set status = 'none' where id = :'parent_id';
+select is((select member_no from persons where id = :'parent_id'), 106, 'which stays when they leave the membership again');
 select throws_ok(format($$insert into persons (organization_id, first_name, last_name, member_no) values (%L, 'Null', 'X', 0)$$, pg_temp.id('A')),
   '23514', null, 'member numbers are positive');
 select throws_ok(format($$update persons set member_no = 100 where id = %L$$, pg_temp.id('Kim')), '23505', null, 'and unique per organization');
@@ -161,6 +163,9 @@ select throws_ok(format($$insert into persons (organization_id, first_name, last
   '42501', null, 'nor brings one along when creating a person');
 insert into persons (organization_id, first_name, last_name) values (pg_temp.id('A'), 'Neu', 'Stafue') returning member_no as by_stafue \gset
 select is(:by_stafue, 902, 'the database gives the next number');
+insert into persons (organization_id, first_name, last_name, status) values (pg_temp.id('A'), 'Erst', 'Elternteil', 'none') returning id as later_id \gset
+update persons set status = 'active' where id = :'later_id';
+select is((select member_no from persons where id = :'later_id'), 903, 'Stammesführung makes a parent a member: the next number');
 
 -- an admin of organization B sees nothing of A
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-0000000000f4", "role": "authenticated", "sms": {"roles": {"test-b": ["admin"]}}}', true);
@@ -169,7 +174,7 @@ select throws_ok(format($$insert into persons (organization_id, first_name, last
   '42501', null, 'and cannot write into another organization');
 
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-0000000000f5", "role": "authenticated", "sms": {"admin": true, "roles": {}}}', true);
-select ok((select count(*) from persons where organization_id in (pg_temp.id('A'), pg_temp.id('B'))) = 11, 'platform admin sees every organization');
+select ok((select count(*) from persons where organization_id in (pg_temp.id('A'), pg_temp.id('B'))) = 12, 'platform admin sees every organization');
 
 -- anonymous: no table access at all
 reset role;
