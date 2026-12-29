@@ -11,6 +11,9 @@ Das SMS ist auf die DSGVO ausgelegt. Die technische Seite:
 - **Fristen:** Unter **Verwaltung → Datenschutz** stehen Aufbewahrungsfristen und was zu löschen fällig ist.
 - **Einwilligungen:** Fotoerlaubnis nach Verwendung, Einwilligung für Gesundheitsangaben bei Anmeldungen, Zustimmung zur
   Nennung auf der Website.
+- **Widerruf:** Wird die Einwilligung für Gesundheitsangaben widerrufen, löscht der Papierkorb in der Karte „Gesundheit“ der
+  Mitgliedsseite alle Angaben der Person auf einmal (siehe [Mitglieder](../nutzung/mitglieder.md)); die Notfallkontakte bleiben.
+- **Zweiter Faktor:** Gesundheits- und Bankdaten anderer Personen zeigt das SMS nur nach einer Anmeldung mit zweitem Faktor.
 
 ## Was die Betreiber*innen tun müssen
 

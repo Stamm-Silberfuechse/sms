@@ -4,7 +4,8 @@ Unter **Verwaltung → Organisation** stellst du ein, was deine Organisation aus
 
 - **Name und Farben:** eine Farbpalette für helles und dunkles Design; Gruppen und Kalender bekommen Farben daraus.
 - **Mail:** Absendeadressen und der eigene SMTP-Server. Das Passwort wird verschlüsselt gespeichert und verlässt den Server nie.
-  Die erste Absendeadresse verschickt auch Einladungen und Anmeldebestätigungen.
+  Die erste Absendeadresse verschickt auch Einladungen und Anmeldebestätigungen. Ohne eigenen Server verschickt das SMS über den
+  Mailserver der Installation; läuft der nur im Testmodus, warnt die Seite (und der Newsletter-Dialog), dass nichts ankommt.
 - **Rollen, Gruppenarten, Felder:** eigene Felder je Abschnitt (z. B. „kann schwimmen“ unter Allgemein).
 - **Kalender:** welche Kalender es gibt, für wen sie sichtbar sind, ob sie in der Chronik erscheinen.
 - **Speicher:** wo Dateien liegen: auf diesem Server, in einem S3-Speicher, in Nextcloud oder einer Google Shared Drive. Ein
