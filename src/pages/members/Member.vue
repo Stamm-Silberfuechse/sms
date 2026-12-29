@@ -140,6 +140,17 @@
             <v-card-title>Gesundheit</v-card-title>
 
             <template v-if="healthEditable" #append>
+              <v-btn
+                v-if="hasHealth"
+                aria-label="Gesundheitsangaben löschen"
+                data-test="health-erase"
+                icon="mdi-delete-outline"
+                :loading="erasing"
+                size="small"
+                variant="text"
+                @click="eraseHealth"
+              />
+
               <SectionEditDialog
                 :groups="[{ fields: organization.fieldsOf('health') }]"
                 :initial="details.health"
@@ -251,12 +262,13 @@
   import SectionEditDialog from '@/components/members/SectionEditDialog.vue'
   import StatusChip from '@/components/members/StatusChip.vue'
   import PageTitle from '@/components/PageTitle.vue'
+  import { confirm } from '@/composables/confirm'
   import { useNotify } from '@/composables/notify'
   import { describeError, supabase } from '@/plugins/supabase'
   import { useOrganizationStore } from '@/stores/organization'
   import { useSessionStore } from '@/stores/session'
   import { STATUS_LABELS } from '@/types/db'
-  import { apiDownload, ApiError } from '@/utils/api'
+  import { api, apiDownload, ApiError } from '@/utils/api'
   import { age, fullName } from '@/utils/format'
   import { loadSensitive, saveSensitive } from '@/utils/sensitive'
 
@@ -391,6 +403,30 @@
     historyVersion.value++
     notify.success('Gespeichert')
     return true
+  }
+
+  // consent withdrawn (Art. 7 (3) DSGVO): the whole health section at once; sms-api logs it without values
+  const hasHealth = computed(() => Object.values(details.health).some(v => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0)))
+  const erasing = ref(false)
+  async function eraseHealth () {
+    if (!(await confirm({
+      title: `Gesundheitsangaben von ${person.value!.first_name} löschen`,
+      text: 'Zum Beispiel, wenn die Einwilligung widerrufen wurde. Alle Angaben der Karte „Gesundheit“ werden gelöscht, die Notfallkontakte bleiben.',
+      action: 'Löschen',
+    }))) {
+      return
+    }
+    erasing.value = true
+    try {
+      await api(`/sensitive/persons/${id.value}/health`, { method: 'DELETE' })
+      details.health = {}
+      historyVersion.value++
+      notify.success('Gesundheitsangaben gelöscht')
+    } catch (error) {
+      notify.error(error instanceof ApiError ? error.message : 'Löschen fehlgeschlagen.')
+    } finally {
+      erasing.value = false
+    }
   }
 
   // Art. 15 DSGVO: everything about the person, for the family and the member administration
