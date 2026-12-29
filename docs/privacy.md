@@ -119,7 +119,10 @@ Old backups still need the old key: keep it as long as those backups are kept (B
   lose the person (the photos stay), registrations for events keep the name as it was entered (the registration
   retention removes diet/allergies/answers; delete the registration if it has to go entirely). Logins are deleted in
   Authentik.
-- **Withdrawing consent:** photo consent per person (photos stop being public at once); health data consent for
+- **Withdrawing consent:** photo consent per person (photos stop being public at once); health data of a member: the
+  family or a role with `health.write` deletes the whole section at once on the member page ("Gesundheitsangaben löschen",
+  `DELETE /api/sensitive/persons/:id/health`, also values of fields no longer configured; one entry `sensitive.erase` in
+  the log without values; emergency contacts stay, they have their own legal basis; #122); health data consent for
   registrations: the organizers clear the values.
 
 ## Storage limitation (Art. 5 (1) e)

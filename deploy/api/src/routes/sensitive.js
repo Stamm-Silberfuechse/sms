@@ -4,6 +4,7 @@
 // household's, app.can_act_for) only after a sign-in with a second factor (mfa.js, #117).
 //   POST /api/sensitive/persons                 {org, ids?, sections?, purpose?}   health/bank of persons
 //   PUT  /api/sensitive/persons/:id/:section    {data}                              save a section
+//   DELETE /api/sensitive/persons/:id/health                                       erase the health section (consent withdrawn)
 //   POST /api/sensitive/registrations           {event, purpose?}                  diet, allergies, answers
 //   POST /api/sensitive/registrations/:id/to-member                                take over as a member (health re-encrypted)
 //   POST /api/sensitive/exported                {org, purpose, rows, sections}      log an export with such columns
@@ -197,6 +198,43 @@ export default async function sensitive (app, { db, vault, authentik = null, mfa
       }
       return { ok: true, data: openObject(vault, data, { org, section, row: personRow(id) }).values }
     })
+  })
+
+  // consent withdrawn (Art. 7 (3), 17 (1) b DSGVO): the whole health section goes, values of fields no longer configured
+  // included; emergency contacts stay (own legal basis). One named entry in the log instead of a row change.
+  app.delete('/api/sensitive/persons/:id/health', async req => {
+    const { id } = req.params
+    if (!UUID.test(id)) {
+      throw new HttpError(400, 'Ungültige Anfrage.')
+    }
+    const person = await db.asUser(req.claims, async tx => {
+      const [p] = await tx`select organization_id, first_name || ' ' || last_name as name, app.can_act_for(id) as own,
+          app.can_section(organization_id, id, 'health') and (app.can_act_for(id) or app.can(organization_id, 'health.write')) as allowed
+        from public.persons where id = ${id}`
+      return p
+    })
+    if (!person) {
+      throw new HttpError(404, 'Diese Person gibt es nicht.')
+    }
+    if (!person.allowed) {
+      throw new HttpError(403, 'Dafür fehlt dir die Berechtigung.')
+    }
+    if (!person.own) {
+      mfa.need(req.claims)
+    }
+    const gone = await db.asService(async tx => {
+      await tx`select set_config('app.skip_activity', 'on', true)`
+      const rows = await tx`delete from public.person_details where person_id = ${id} and section = 'health' returning data`
+      const fields = rows.length > 0 && rows[0].data && typeof rows[0].data === 'object' ? Object.keys(rows[0].data).length : 0
+      if (rows.length > 0) {
+        await tx`select set_config('app.skip_activity', '', true)`
+        await tx`select app.log_event(${person.organization_id}, ${req.claims.sub}, 'sensitive.erase', 'person_details', ${person.name},
+          ${tx.json({ fields })}, ${tx.json({ person_id: id })})`
+      }
+      return rows.length > 0
+    }, req.claims.sub)
+    req.log.info({ person: id, erased: gone }, 'health data erased')
+    return { ok: true, erased: gone }
   })
 
   app.post('/api/sensitive/registrations', async req => {

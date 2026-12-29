@@ -84,6 +84,7 @@ const ACTION_LABELS: Record<string, string> = {
   'document.delete': 'Datei gelöscht',
   'signature.read': 'Unterschrift angesehen',
   'sensitive.export': 'vertrauliche Daten exportiert',
+  'sensitive.erase': 'Gesundheitsangaben gelöscht',
   'privacy.export': 'Datenauskunft erstellt',
   'privacy.retention': 'fällige Daten gelöscht',
   'sepa.create': 'Lastschrift erstellt',
@@ -109,7 +110,7 @@ export function actionLabel (action: string): string {
   return ACTION_LABELS[action] ?? action
 }
 
-const ERROR_ACTIONS = new Set(['delete', 'login.rejected', 'login.blocked', 'mail.failed'])
+const ERROR_ACTIONS = new Set(['delete', 'sensitive.erase', 'login.rejected', 'login.blocked', 'mail.failed'])
 const SUCCESS_ACTIONS = new Set(['insert', 'login.approved', 'role.add', 'mail.send'])
 
 export function actionColor (action: string): string | undefined {
