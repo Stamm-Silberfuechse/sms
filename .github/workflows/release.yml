@@ -28,7 +28,7 @@ jobs:
     outputs:
       tag: v${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           fetch-depth: 0
@@ -62,16 +62,19 @@ jobs:
       - name: Push, tag and release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ inputs.prerelease && '--prerelease' || '' }}
+          REPO: ${{ github.repository }}
         run: |
-          TAG="v${{ steps.version.outputs.version }}"
+          TAG="v$VERSION"
           # main and the tags are protected by rules that only the deploy key of this workflow (on the runner host, never at GitHub) may pass
           export GIT_SSH_COMMAND="ssh -i /opt/stacks/gh-runner/release-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
-          git push git@github.com:${{ github.repository }}.git HEAD:refs/heads/main
+          git push "git@github.com:$REPO.git" HEAD:refs/heads/main
           git tag "$TAG"
-          git push git@github.com:${{ github.repository }}.git "refs/tags/$TAG"
-          python3 scripts/changelog_release.py --notes "${{ steps.version.outputs.version }}" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" \
-            ${{ inputs.prerelease && '--prerelease' || '' }}
+          git push "git@github.com:$REPO.git" "refs/tags/$TAG"
+          python3 scripts/changelog_release.py --notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          # shellcheck disable=SC2086 # PRERELEASE is empty or one flag
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $PRERELEASE
           echo "### $TAG" >> "$GITHUB_STEP_SUMMARY"
           echo "Deploy with: \`gh workflow run deploy.yml -f target=beta -f ref=$TAG\`" >> "$GITHUB_STEP_SUMMARY"
 

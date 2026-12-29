@@ -1,5 +1,6 @@
-# Checks on every push and pull request, on the VPS runner (self-hosted, label sms; see /opt/stacks/gh-runner). Everything runs in
-# containers through scripts that also work by hand: scripts/check.sh and deploy/test-database.sh.
+# Checks on every push and pull request, on GitHub's own runners: nothing from a pull request or a dependency's install script runs on
+# the VPS with real data (#15; the self-hosted runner there only does the manual release and deploy). Everything runs in containers
+# through scripts that also work by hand: scripts/check.sh and deploy/test-database.sh.
 name: CI
 on:
   push:
@@ -8,26 +9,29 @@ on:
 permissions:
   contents: read
 
-# one build at a time on the 8 GB host; a newer push to the same branch replaces the older run
+# a newer push to the same branch replaces the older run
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   checks:
-    # pull requests from forks never run on the VPS runner
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, sms]
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Lint, type check, unit tests (ESLint, ruff, Vitest, sms-api)
         run: scripts/check.sh
 
   database:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, sms]
+    runs-on: ubuntu-24.04
     needs: checks
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: PyYAML for the admin scripts
+        run: python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y -q python3-yaml
       - name: pgTAP against a throwaway database stack
         run: deploy/test-database.sh

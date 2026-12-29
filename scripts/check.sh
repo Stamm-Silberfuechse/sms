@@ -1,6 +1,6 @@
 #!/bin/sh
-# All static checks and unit tests, in containers (nothing to install on the host). The same
-# steps run in CI (.github/workflows/ci.yml); the pre-commit hook runs the lint part.
+# All static checks and unit tests, in containers (nothing to install on the host), dependencies installed without their install
+# scripts (#15). The same steps run in CI (.github/workflows/ci.yml); the pre-commit hook runs the lint part.
 #
 #     scripts/check.sh          lint (ESLint, ruff), type check, Vitest, sms-api tests
 #     scripts/check.sh lint     only ESLint and ruff
@@ -14,7 +14,7 @@ node_run () {
 }
 
 echo '== ESLint (app, sms-api, browser tests)'
-node_run 'yarn install --frozen-lockfile --non-interactive --silent && npx eslint --max-warnings 0 .'
+node_run 'yarn install --frozen-lockfile --non-interactive --silent --ignore-scripts && npx eslint --max-warnings 0 .'
 
 echo '== ruff (Python)'
 docker run --rm -v "$REPO":/w -w /w -e HOME=/tmp -u "$(id -u):$(id -g)" python:3.12-slim sh -c \
@@ -34,5 +34,5 @@ node_run 'yarn -s type-check'
 echo '== Vitest'
 node_run 'yarn -s test'
 echo '== sms-api tests'
-node_run 'cd deploy/api && npm ci --silent --no-audit --no-fund && npm test --silent'
+node_run 'cd deploy/api && npm ci --silent --no-audit --no-fund --ignore-scripts && npm test --silent'
 echo 'all checks passed'
