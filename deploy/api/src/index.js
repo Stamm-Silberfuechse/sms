@@ -169,7 +169,7 @@ const storageTarget = gatewayEnabled
     })
   : null
 const storageBackend = async () => (gatewayEnabled ? ((await storageTarget.currentKind()) ?? 'local') : 'file')
-await app.register(account, { authentik })
+await app.register(account, { authentik, db })
 await app.register(flowRoutes, { authentik, flows })
 await app.register(admin, { db, mailers, authentik, accessGroup: env.AUTHENTIK_ACCESS_GROUP ?? '', pendingGroupName, storageUrl, serviceKey, storageBackend })
 await app.register(storageRoutes, { db, target: storageTarget, enabled: gatewayEnabled })

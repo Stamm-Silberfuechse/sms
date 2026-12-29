@@ -47,6 +47,9 @@ Unter **Mein Konto** findest du:
 
 Abmelden beendet auch die Sitzung bei Authentik. Auf einem geteilten Gerät musst du danach das Passwort neu eingeben.
 
+**Auf allen Geräten abmelden** beendet jede Sitzung deines Logins, auch auf diesem Gerät. Das steht im Protokoll deiner
+Organisation (wer, wann, wie viele Sitzungen), damit die Administration nachvollziehen kann, wann ein Zugang abgesichert wurde.
+
 ## Profilbild
 
 Gehört dein Login zu genau einem Mitglied (dir selbst), zeigen die Seitenleiste und **Mein Konto** dessen Profilbild. Ändern kannst du es
