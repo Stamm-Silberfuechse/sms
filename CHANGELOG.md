@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Datenschutz: Auf der Mitgliedsseite löscht ein Papierkorb in der Karte „Gesundheit“ alle Gesundheitsangaben einer Person auf einmal, zum Beispiel nach einem Widerruf der Einwilligung. Die Notfallkontakte bleiben; im Protokoll steht „Gesundheitsangaben gelöscht“ ohne die Werte. (#122)
+
 - Sicherheit: Gesundheits- und Bankdaten anderer Personen gibt es nur noch nach einer Anmeldung mit zweitem Faktor (zum Beispiel Authenticator-App); die eigenen und die der eigenen Familie bleiben ohne sichtbar. Fehlt er, bietet die App an, ihn unter Mein Konto einzurichten oder sich neu anzumelden. Betrifft auch Fahrtenmappe, Bankverbindung von Auslagen und SEPA-Datei. (#117)
 
 - Mail: Sind unter Verwaltung → Organisation → Mail Einstellungen ohne Server gespeichert, verschickt das SMS jetzt über die Einstellungen des Servers, statt stillschweigend nichts zu verschicken. Die Seite warnt, solange Mails nur im Testmodus laufen, und beim Versenden eines Newsletters steht es schon im Bestätigungsdialog. (#110)

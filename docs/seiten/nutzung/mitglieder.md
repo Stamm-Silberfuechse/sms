@@ -9,6 +9,10 @@ Die Seite einer Person ist in Abschnitte geteilt: Allgemein, Gruppen, Haushalt, 
 Dateien, Verlauf. Welche Abschnitte du siehst, hängt von deinen Rechten ab. **Gesundheits- und Bankdaten** werden verschlüsselt
 gespeichert; jeder Zugriff landet im Protokoll.
 
+Wird die Einwilligung zu den Gesundheitsangaben widerrufen, löschst du sie mit dem Papierkorb in der Karte **Gesundheit** auf
+einmal (die Familie selbst oder wer Gesundheitsdaten bearbeiten darf). Die Notfallkontakte bleiben; im Protokoll steht, wer
+gelöscht hat, ohne die Werte.
+
 Über das Drei-Punkte-Menü erreichst du u. a. die **Änderungshistorie** (wer hat welches Feld wann geändert) und die
 **Datenauskunft**.
 
