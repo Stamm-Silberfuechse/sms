@@ -1,4 +1,4 @@
-// Mitgliedsnummer (#132): die Datenbank vergibt sie beim Anlegen eines Mitglieds, danach ist sie fest; im Dialog nur Anzeige.
+// Mitgliedsnummer (#132, #134): die Datenbank vergibt sie, sobald eine Person Mitglied wird, danach ist sie fest; im Dialog nur Anzeige.
 import { chromium } from 'playwright'
 import { accounts, APP, check, dialog, finish, rest, restWrite, signIn } from './lib.mjs'
 
@@ -15,7 +15,10 @@ check((await refused('POST', 'persons', { organization_id: org.id, first_name: '
 const [parent] = await restWrite(page, 'POST', 'persons', { organization_id: org.id, first_name: 'Paul', last_name: 'E2E Nummer', status: 'none' })
 check(parent.member_no === null, 'a person created without membership gets none')
 await restWrite(page, 'PATCH', `persons?id=eq.${parent.id}`, { status: 'active' })
-check((await rest(page, `persons?id=eq.${parent.id}&select=member_no`))[0].member_no === null, 'and none when joining later')
+const joined = (await rest(page, `persons?id=eq.${parent.id}&select=member_no`))[0].member_no
+check(joined > member.member_no, 'and the next one when joining later', String(joined))
+await restWrite(page, 'PATCH', `persons?id=eq.${parent.id}`, { status: 'none' })
+check((await rest(page, `persons?id=eq.${parent.id}&select=member_no`))[0].member_no === joined, 'which stays when leaving the membership')
 
 console.log('2. Nobody changes it, not even the administration')
 check((await refused('PATCH', `persons?id=eq.${member.id}`, { member_no: member.member_no + 1000 })).includes('42501'), 'changing is refused')

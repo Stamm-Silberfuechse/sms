@@ -5,10 +5,10 @@
 Die Mitgliederliste zeigt standardmäßig alle aktuellen Mitglieder (aktiv, Anwärter*innen, pausiert). Über den Statusfilter siehst
 du auch Ehemalige. Suchen kannst du nach Nummer, Namen, Fahrtennamen und Gruppen.
 
-Die **Mitgliedsnummer** vergibt das SMS beim Anlegen eines Mitglieds selbst: die nächste freie Nummer der Organisation, eine
-positive ganze Zahl, nie doppelt und nie neu vergeben. Ändern lässt sie sich danach nicht mehr, auch nicht von der Administration.
-Wer ohne Mitgliedschaft angelegt wird (z. B. ein Elternteil), bekommt keine Nummer, auch nicht, wenn die Person später Mitglied
-wird. Beim [Import](../betrieb/installation.md) aus einem alten System werden die bisherigen Nummern übernommen; danach zählt das SMS
+Die **Mitgliedsnummer** vergibt das SMS selbst, sobald eine Person Mitglied wird: beim Anlegen oder wenn jemand ohne Mitgliedschaft
+(z. B. ein Elternteil) später Mitglied wird. Sie ist die nächste freie Nummer der Organisation, eine positive ganze Zahl, nie
+doppelt und nie neu vergeben. Ändern lässt sie sich danach nicht mehr, auch nicht von der Administration, und sie bleibt, wenn
+die Person die Mitgliedschaft wieder verlässt. Beim [Import](../betrieb/installation.md) aus einem alten System werden die bisherigen Nummern übernommen; danach zählt das SMS
 oberhalb der höchsten weiter.
 
 Die Seite einer Person ist in Abschnitte geteilt: Allgemein, Gruppen, Haushalt, Notfallkontakte, Gesundheit, Bankverbindung,
