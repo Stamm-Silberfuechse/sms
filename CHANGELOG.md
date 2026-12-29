@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## Unveröffentlicht · Zweiter Faktor, Mitgliedsnummer, Mailvorlagen dunkel
 
 - Mitgliedsnummer: Das SMS vergibt sie selbst, sobald eine Person Mitglied wird (fortlaufend, eindeutig, positive Zahl), danach lässt sie sich nicht mehr ändern; im Dialog „Allgemein bearbeiten“ wird sie nur noch angezeigt. Der Import aus einem alten System übernimmt die bisherigen Nummern. (#132, #134)
 
