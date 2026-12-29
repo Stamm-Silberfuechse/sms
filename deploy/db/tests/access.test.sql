@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select set_config('sms.via_api', 'on', true);  -- writes of encrypted columns as sms-api does them (#12)
-select plan(49);
+select plan(55);
 
 -- ---------------------------------------------------------------------------------------------
 -- Fixture: two organizations; families, a group leader, role holders
@@ -69,7 +69,13 @@ insert into persons (organization_id, first_name, last_name, status) values (pg_
   returning id as parent_id \gset
 select is((select member_no from persons where id = :'parent_id'), null, 'non-members (e.g. parents) get no member number');
 update persons set status = 'active' where id = :'parent_id';
-select is((select member_no from persons where id = :'parent_id'), 106, 'and get the next one when they join');
+select is((select member_no from persons where id = :'parent_id'), null, 'and none when they join later: numbers come only with creating a member (#132)');
+select throws_ok(format($$insert into persons (organization_id, first_name, last_name, member_no) values (%L, 'Null', 'X', 0)$$, pg_temp.id('A')),
+  '23514', null, 'member numbers are positive');
+select throws_ok(format($$update persons set member_no = 100 where id = %L$$, pg_temp.id('Kim')), '23505', null, 'and unique per organization');
+insert into persons (organization_id, first_name, last_name, member_no) values (pg_temp.id('A'), 'Alt', 'Import', 900);
+insert into persons (organization_id, first_name, last_name) values (pg_temp.id('A'), 'Neu', 'Danach') returning member_no as after_import \gset
+select is(:after_import, 901, 'the import keeps the old numbers, counting goes on above the highest');
 
 -- ---------------------------------------------------------------------------------------------
 -- Guardian: sees and edits self and the children, nothing else
@@ -133,7 +139,7 @@ select throws_ok(format($$insert into group_memberships (organization_id, group_
 -- Roles from the token
 -- ---------------------------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-0000000000f1", "role": "authenticated", "sms": {"roles": {"test-a": ["kasse"]}}}', true);
-select is((select count(*)::int from persons), 7, 'treasurer sees all persons of the organization');
+select is((select count(*)::int from persons), 9, 'treasurer sees all persons of the organization');
 select is((select count(*)::int from person_details where section = 'bank'), 1, 'and bank data');
 select is((select count(*)::int from person_details where section = 'health'), 0, 'but no health data');
 
@@ -148,7 +154,13 @@ select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-000000
 select lives_ok(format($$update mails set status = 'approved' where id = %L$$, :'mail_id'), 'Stammesführung approves');
 select is((select approved_by from mails where id = :'mail_id'), '00000000-0000-4000-8000-0000000000f3'::uuid, 'approval records who');
 select throws_ok(format($$update mails set status = 'sent' where id = %L$$, :'mail_id'), '42501', null, 'only the backend marks mails as sent');
-select lives_ok(format($$update persons set member_no = 500 where id = %L$$, pg_temp.id('Kim')), 'Stammesführung changes member numbers');
+select throws_ok(format($$update persons set member_no = 500 where id = %L$$, pg_temp.id('Kim')), '42501', null,
+  'not even Stammesführung changes a member number (#132)');
+select throws_ok(format($$update persons set member_no = null where id = %L$$, pg_temp.id('Kim')), '42501', null, 'or removes it');
+select throws_ok(format($$insert into persons (organization_id, first_name, last_name, member_no) values (%L, 'Eigen', 'X', 77)$$, pg_temp.id('A')),
+  '42501', null, 'nor brings one along when creating a person');
+insert into persons (organization_id, first_name, last_name) values (pg_temp.id('A'), 'Neu', 'Stafue') returning member_no as by_stafue \gset
+select is(:by_stafue, 902, 'the database gives the next number');
 
 -- an admin of organization B sees nothing of A
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-0000000000f4", "role": "authenticated", "sms": {"roles": {"test-b": ["admin"]}}}', true);
@@ -157,7 +169,7 @@ select throws_ok(format($$insert into persons (organization_id, first_name, last
   '42501', null, 'and cannot write into another organization');
 
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-8000-0000000000f5", "role": "authenticated", "sms": {"admin": true, "roles": {}}}', true);
-select ok((select count(*) from persons where organization_id in (pg_temp.id('A'), pg_temp.id('B'))) = 8, 'platform admin sees every organization');
+select ok((select count(*) from persons where organization_id in (pg_temp.id('A'), pg_temp.id('B'))) = 11, 'platform admin sees every organization');
 
 -- anonymous: no table access at all
 reset role;

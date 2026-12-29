@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Mitgliedsnummer: Das SMS vergibt sie nur beim Anlegen eines Mitglieds (fortlaufend, eindeutig, positive Zahl), danach lässt sie sich nicht mehr ändern; im Dialog „Allgemein bearbeiten“ wird sie nur noch angezeigt. Wer ohne Mitgliedschaft angelegt wurde, bekommt auch später keine. Der Import aus einem alten System übernimmt die bisherigen Nummern. (#132)
+
 - Mail-Einstellungen: Name und Adresse der Absender stehen jetzt in denselben Spalten wie die übrigen Felder, der Entfernen-Knopf sitzt im Adressfeld. Auf dem Handy trennt eine Linie die Paare. (#124)
 
 - Protokoll: „Auf allen Geräten abmelden“ in Mein Konto steht jetzt im Protokoll (wer, wann, wie viele Sitzungen). (#123)

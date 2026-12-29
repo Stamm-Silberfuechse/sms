@@ -36,7 +36,8 @@ person (households, groups, emergency contacts) are replaced on every import.
   "persons": [
     { "ref": "p1",
       "status": "active",          // applicant | active | paused | former | none (no member, e.g. a parent)
-      "member_no": 17,             // optional; omitted = next free number (members only)
+      "member_no": 17,             // optional; omitted = next free number (members only). Only the import sets numbers: in the app
+                                   // they are given on creation and fixed afterwards (#132); counting goes on above the highest one
       "first_name": "Kim", "last_name": "Müller", "nickname": null,
       "birthday": "2014-05-01", "birthplace": "Darmstadt", "nationality": "deutsch",
       "email": null, "phone": null, "mobile": null,

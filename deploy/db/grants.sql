@@ -30,7 +30,7 @@ revoke execute on function app.mail_recipient_rows(uuid), app.apply_config(jsonb
   app.notify_feed_post(), app.person_family_accounts(uuid), app.event_family_accounts(uuid), app.subscribe_on_feed(),
   app.subscribe_on_registration(), app.apply_colors(uuid, jsonb), app.log_activity(), app.log_event(uuid, uuid, text, text, text, jsonb, jsonb),
   app.actor(), app.actor_via(), app.mask_activity(), app.mask_audit(), app.forget_person_activity(),
-  app.retention_candidates(uuid), app.guard_mail_recipients(), app.guard_photo_files(), app.guard_roles(),
+  app.retention_candidates(uuid), app.guard_mail_recipients(), app.guard_photo_files(), app.guard_roles(), app.guard_member_no(),
   app.website_data(uuid), app.website_events(uuid, timestamptz, timestamptz), app.website_calendars(uuid), app.website_names(uuid, uuid[]),
   app.offline_person(public.persons)
   from anon, authenticated, public;
