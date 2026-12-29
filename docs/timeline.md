@@ -89,9 +89,9 @@ Numbers up to #364 before 2026-12-20 refer to the archive `Stamm-Silberfuechse/s
   runner only for release/deploy, started on demand), **second factor for other people's health and bank data** (#118: users without one lose
   that access on the beta after the next deploy), seven e2e specs repaired (#121), erase health data after withdrawn consent (#125), sign-out
   everywhere in the log (#126), mail settings grid (#127).
+- [x] 2026-12-29 DNS record `sms-dev` deleted at IONOS by the user; the redirect to `dev.sms` is gone from the Caddyfile (#130).
 
 ## Still open
 
-- [ ] Delete the DNS record `sms-dev` at IONOS (redirect to `dev.sms`); the user does that.
 - [ ] Beta: CSP still Report-Only (dev enforces it since 2026-12-29); legal details, publishing the docs to docs.sms and the SMTP server are
   entered in the beta's app by the user; Website-API on the beta (#17).
