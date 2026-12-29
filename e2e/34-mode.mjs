@@ -1,14 +1,21 @@
 // "Ich verwalte" (#133): switching between "Für mich" and "Als Haushalt" changes the persons the app acts for and the wording
 // (Mein Konto, start page, registration page). A login without other persons only knows "mich".
 import { chromium } from 'playwright'
-import { accounts, APP, check, finish, rest, shot, signIn } from './lib.mjs'
+import { accounts, APP, check, finish, rest, restWrite, shot, signIn } from './lib.mjs'
 
 const browser = await chromium.launch()
-const [event] = await (async () => {
+// an own event with open registration (the placeholder data's events age: their registration closes)
+const event = await (async () => {
   const { page } = await signIn(browser, accounts.admin)
-  const rows = await rest(page, 'events?registration=eq.true&registration_slug=not.is.null&select=registration_slug&limit=1')
+  const [org] = await rest(page, 'organizations?select=id&slug=eq.silberfuechse')
+  const [calendar] = await rest(page, `calendars?organization_id=eq.${org.id}&registration_enabled=eq.true&select=id&limit=1`)
+  const [created] = await restWrite(page, 'POST', 'events', {
+    organization_id: org.id, calendar_id: calendar.id, title: 'E2E Ich verwalte', registration: true,
+    starts_at: new Date(Date.now() + 20 * 864e5).toISOString(),
+  })
+  const [row] = await rest(page, `events?id=eq.${created.id}&select=registration_slug`)
   await page.context().close()
-  return rows
+  return row
 })()
 
 console.log('1. A parent switches between the household and herself')
