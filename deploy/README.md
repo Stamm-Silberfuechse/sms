@@ -668,17 +668,20 @@ Work happens via issue → branch `<issue number>-<short-name>` (e.g. `14-update
 the migration is the tag `firebase-final`. An installation is updated with `deploy/update.sh [ref]`, which follows the branch that is checked
 out: a clone that still sits on `supabase-migration` (the beta, until it is updated the next time) has to `git switch main` first.
 
-## CI, releases and deployments (GitHub Actions on the VPS runner)
+## CI, releases and deployments (GitHub Actions)
 
-A self-hosted runner (container `gh-runner-runner-1`, stack `/opt/stacks/gh-runner`, label `sms`, runs as uid 1000 = `jo`,
-talks to the host's Docker) executes the workflows; **no secrets are stored at GitHub**, the `.env` files stay on the host and only the scripts in
-`deploy/` touch them. The repository is public, so the runner only takes work that comes from the repository itself: the CI jobs skip pull requests from forks, Actions needs an approval for every outside contributor, and only the owner may start `release.yml` and `deploy.yml`. Collaborators with write access have access to the VPS anyway. One job runs at a time
-(8 GB RAM); the runner has a memory cap of 1 GB, the builds run in sibling containers.
-The runner is **started on demand** (`cd /opt/stacks/gh-runner && docker compose up -d`, `docker compose stop` afterwards; no restart policy), so workflows wait while it is off.
+**The CI (`ci.yml`) runs on GitHub's own runners** (`ubuntu-24.04`, #15): nothing from a pull request, and no install script of a
+dependency, runs on the VPS with real data; dependencies are installed with `--ignore-scripts`, and every action is pinned to a commit
+SHA (Dependabot updates them). Only the **manual** workflows `release.yml` and `deploy.yml` use the self-hosted runner (container
+`gh-runner-runner-1`, stack `/opt/stacks/gh-runner`, label `sms`, runs as uid 1000 = `jo`, talks to the host's Docker); **no secrets are stored at
+GitHub**, the `.env` files stay on the host and only the scripts in `deploy/` touch them. Only the owner may start those two; their inputs reach
+the scripts through `env:`, never inside the script text. One job runs at a time (8 GB RAM); the runner has a memory cap of 1 GB, the builds run in
+sibling containers. The runner is **started on demand** (`cd /opt/stacks/gh-runner && docker compose up -d`, `docker compose stop` afterwards;
+no restart policy), so a release or deploy waits while it is off; the CI does not need it.
 
 | Workflow | Starts | Does |
 |---|---|---|
-| `ci.yml` | every push and pull request | `scripts/check.sh` (ESLint, ruff, type check, Vitest, sms-api tests), then `deploy/test-database.sh` (pgTAP in a throwaway stack `sms-ci`, ports 543xx) |
+| `ci.yml` | every push and pull request | on a **GitHub runner**: `scripts/check.sh` (ESLint, ruff, type check, Vitest, sms-api tests), then `deploy/test-database.sh` (pgTAP in a throwaway stack `sms-ci`, ports 543xx) |
 | `release.yml` | **by hand** | always releases `main`: needs entries under `## Unveröffentlicht` in `CHANGELOG.md`, turns them into the section of the new version in its own commit `Changelog <version>` (**the only direct push to `main`**, by `github-actions[bot]`), checks that commit, tags it `v<year>.<month>.<day>+<n>` and creates the release with the changelog section as notes; deploys nothing |
 | `publish.yml` | called by `release.yml`; by hand for an existing tag | on a **GitHub runner** (`ubuntu-24.04`, not the VPS): image `ghcr.io/stamm-silberfuechse/sms-api:<version, + as ->` (+ `latest`, provenance, SBOM), the release package `sms-<version>.tar.gz` + `.sha256` and the installer `sms-update` attached to the release (#5, see below) |
 | `deploy.yml` | **by hand** | `deploy/deploy.sh <target> <ref>`: fetch, check out the ref, then that checkout's `deploy/update.sh` (database dump to `~/backups/<project>/`, build, migrate, app, health check) |
@@ -717,8 +720,7 @@ The images are public packages of the organization (GHCR); dev and beta still ru
 
 **Dependabot (#90).** `.github/dependabot.yml` opens pull requests on Mondays, one per area (app npm, sms-api npm, API Docker image, `deploy/compose.yaml`
 images, GitHub Actions), at most 5 open each; Each such PR runs the CI like any other. Merge them one at a time after
-`scripts/check.sh` and the tests are green, like every other PR (squash); only version bumps that change something visible need a CHANGELOG line. The runner
-is on demand, so start it (`cd /opt/stacks/gh-runner && docker compose up -d`) for the checks and stop it afterwards. The alerts and automatic security updates are
+`scripts/check.sh` and the tests are green, like every other PR (squash); only version bumps that change something visible need a CHANGELOG line. The alerts and automatic security updates are
 switched on in the repository settings (Settings → Advanced Security), not by this file.
 
 **Image scan (trivy, #13).** Once a month, and after merging the Dependabot PRs for `compose.yaml`, scan what runs (high and critical only):
