@@ -1,6 +1,6 @@
 // "Mein Konto": the login's page, notification choices across devices, e-mail change with confirmation.
 import { chromium } from 'playwright'
-import { accessToken, accounts, check, dialog, finish, rest, shot, signIn } from './lib.mjs'
+import { accessToken, accounts, check, dialog, finish, rest, restWrite, shot, signIn } from './lib.mjs'
 
 const browser = await chromium.launch()
 const { page, errors } = await signIn(browser, accounts.other)
@@ -59,6 +59,14 @@ console.log('3. Sign-out on all devices')
   await dialog(page).getByRole('button', { name: 'Abmelden' }).click()
   await page.getByText('Du hast dich abgemeldet').waitFor({ timeout: 20_000 })
   check(true, 'signing out everywhere ends this session too')
+  // #123: and it is in the organization's log
+  const admin = await signIn(browser, accounts.admin)
+  const [{ id: org }] = await rest(admin.page, 'organizations?select=id')
+  const log = await restWrite(admin.page, 'POST', 'rpc/activity_entries', { org, actions: ['sessions_end'], lim: 10 })
+  const mine = log.find(e => e.by_name === accounts.other.name)
+  check(Boolean(mine) && Date.now() - new Date(mine.at).getTime() < 120_000 && mine.changes.sessions >= 1,
+    'the Protokoll shows who signed out everywhere and how many sessions ended', JSON.stringify(log.map(e => [e.by_name, e.at, e.changes])))
+  await admin.page.context().close()
 }
 
 check(errors.length === 0, 'no request errors', errors.join(' / '))
