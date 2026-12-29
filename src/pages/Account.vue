@@ -445,5 +445,11 @@
     }
   }
 
-  onMounted(load)
+  onMounted(() => {
+    load()
+    // from MfaDialog (#117): straight to setting up a second factor
+    if (route.query['zweiter-faktor'] !== undefined) {
+      openFlow('security')
+    }
+  })
 </script>

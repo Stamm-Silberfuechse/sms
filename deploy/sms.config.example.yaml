@@ -23,6 +23,9 @@ platform:
     # giving a role and linking a login to a member add people to it, so none of that needs a visit to Authentik. Invited logins
     # get it from the invitation flow. Leave it out when everybody with an Authentik account may open the app.
     # access_group: "SMS Beta Nutzer"
+    # Health and bank data of others only after a sign-in with a second factor (Authentik's amr claim has "mfa"); the own data
+    # and the own household's stay open. Default true; false switches the check off (sms-admin.py provision writes REQUIRE_MFA).
+    # require_mfa: true
     # The installation's own service account (default sms-platform) and invitation flow (default sms-invitation); several
     # installations on one Authentik each have their own, see README "Several installations on one host".
     # service_account: sms-platform

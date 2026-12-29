@@ -29,6 +29,7 @@ import { createFlows } from './flows.js'
 import { createGateway } from './gateway.js'
 import { loggerOptions } from './logging.js'
 import { createMailers } from './mailers.js'
+import { createMfa } from './mfa.js'
 import { createPush, listenForNotifications, notifyRegistrations } from './push.js'
 import account from './routes/account.js'
 import admin from './routes/admin.js'
@@ -80,6 +81,8 @@ const fallbackMail = {
 const secrets = createSecrets(env.SETTINGS_KEY)
 // health and bank data: without the key nothing sensitive can be read or stored
 const vault = createVault({ key: env.DATA_KEY, oldKeys: env.DATA_KEY_OLD })
+// health and bank data of others only after a sign-in with a second factor (#117)
+const mfa = createMfa({ required: env.REQUIRE_MFA !== 'false' })
 const mailers = createMailers({ db, secrets, fallback: fallbackMail })
 const mailer = mailers.fallback
 const storageUrl = env.STORAGE_URL ?? 'http://storage:5000'
@@ -131,7 +134,7 @@ app.get('/api/version', async req => {
 
 app.setErrorHandler((error, req, reply) => {
   if (error instanceof HttpError) {
-    return reply.code(error.status).send({ error: error.message })
+    return reply.code(error.status).send(error.reason ? { error: error.message, code: error.reason } : { error: error.message })
   }
   // permission errors from the database carry German messages
   if (error.code === '42501') {
@@ -174,7 +177,7 @@ await app.register(mailSettings, { db, mailers, secrets, fallback: fallbackMail 
 // the copy of the calendars into Google Calendar (#8)
 const calendarSync = createCalendarSync({ db, secrets, appUrl: publicUrl, log: app.log })
 await app.register(googleCalendar, { db, secrets, appUrl: publicUrl, sync: calendarSync })
-await app.register(finance, { db, vault })
+await app.register(finance, { db, vault, mfa })
 await app.register(announcements, { db, push })
 await app.register(tickets, { db, push })
 await app.register(website, { db })
@@ -184,13 +187,13 @@ await app.register(publicRoutes, { db, storageUrl, serviceKey, publicUrl, authUr
 await app.register(docsRoutes, { db, publicUrl, authUrl: env.OIDC_ISSUER, docsUrl: env.DOCS_PUBLISH_URL || undefined })
 await app.register(videos, { db, storageUrl, serviceKey })
 await app.register(registrations, { db, mailers, verify, vault, publicUrl, storageUrl, serviceKey })
-await app.register(sensitive, { db, vault, authentik })
-await app.register(offline, { db, vault, storageUrl, serviceKey })
+await app.register(sensitive, { db, vault, authentik, mfa })
+await app.register(offline, { db, vault, storageUrl, serviceKey, mfa })
 await app.register(documents, { db, vault, storageUrl, serviceKey })
 await app.register(receipts, { db, vault, storageUrl, serviceKey })
-await app.register(claims, { db, vault })
+await app.register(claims, { db, vault, mfa })
 await app.register(statements, { db, vault, storageUrl, serviceKey })
-await app.register(bankImport, { db, vault })
+await app.register(bankImport, { db, vault, mfa })
 await app.register(ledgerExport, { db, vault, storageUrl, serviceKey })
 await app.register(ledgerReport, { db, vault, storageUrl, serviceKey })
 

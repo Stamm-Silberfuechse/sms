@@ -1,6 +1,7 @@
 // Health and bank data, diet/allergies/answers of registrations: stored encrypted (vault.js), read and written only here.
 // Rows are read as the user, so row-level security decides who sees what; there is deliberately no endpoint that
-// decrypts a value it is handed. Every read that returns something is logged (Verwaltung → Protokoll).
+// decrypts a value it is handed. Every read that returns something is logged (Verwaltung → Protokoll). Others' data (not the own
+// household's, app.can_act_for) only after a sign-in with a second factor (mfa.js, #117).
 //   POST /api/sensitive/persons                 {org, ids?, sections?, purpose?}   health/bank of persons
 //   PUT  /api/sensitive/persons/:id/:section    {data}                              save a section
 //   POST /api/sensitive/registrations           {event, purpose?}                  diet, allergies, answers
@@ -10,6 +11,7 @@
 //   GET  /api/privacy/me/export                 everything about the own login and the persons it acts for
 //   GET  /api/privacy/status?org=               encryption status for Verwaltung → Datenschutz (org.admin)
 import { HttpError, requirePermission } from '../errors.js'
+import { createMfa, MfaRequired } from '../mfa.js'
 import { context, openObject, personRow, registrationRow, sealObject } from '../vault.js'
 
 const SECTIONS = ['health', 'bank']
@@ -92,7 +94,7 @@ export async function authentikData (authentik, uuid) {
   }
 }
 
-export default async function sensitive (app, { db, vault, authentik = null }) {
+export default async function sensitive (app, { db, vault, authentik = null, mfa = createMfa({ required: false }) }) {
   function needVault () {
     if (!vault.configured) {
       throw new HttpError(503, 'Der Schlüssel für vertrauliche Daten fehlt auf dem Server (DATA_KEY).')
@@ -126,10 +128,14 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
       throw new HttpError(400, 'Ungültige Anfrage.')
     }
     const rows = await db.asUser(req.claims, tx => tx`
-      select d.person_id, d.section::text as section, d.data, p.first_name, p.last_name
+      select d.person_id, d.section::text as section, d.data, p.first_name, p.last_name, app.can_act_for(d.person_id) as own
       from public.person_details d join public.persons p on p.id = d.person_id
       where d.organization_id = ${b.org} and d.section::text = any (${sections})
         and (${ids}::uuid[] is null or d.person_id = any (${ids}::uuid[]))`)
+    // others' data only after a second factor (#117); the own household's stays open
+    if (!mfa.ok(req.claims) && rows.some(r => !r.own && Object.keys(r.data ?? {}).length > 0)) {
+      throw new MfaRequired()
+    }
     const persons = {}
     let unreadable = 0
     for (const r of rows) {
@@ -168,6 +174,10 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
       if (!person) {
         throw new HttpError(404, 'Diese Person gibt es nicht.')
       }
+      const [{ own }] = await tx`select app.can_act_for(${id}::uuid) as own`
+      if (!own) {
+        mfa.need(req.claims)
+      }
       const org = person.organization_id
       const fields = new Set((await tx`select key from public.field_definitions
         where organization_id = ${org} and section = ${section}::public.field_section and active`).map(f => f.key))
@@ -196,9 +206,13 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
       throw new HttpError(400, 'Ungültige Anfrage.')
     }
     const rows = await db.asUser(req.claims, tx => tx`
-      select r.id, r.organization_id, r.diet, r.allergies, r.answers, e.title
+      select r.id, r.organization_id, r.diet, r.allergies, r.answers, e.title,
+             (r.person_id is not null and app.can_act_for(r.person_id)) as own
       from public.event_registrations r join public.events e on e.id = r.event_id
       where r.event_id = ${b.event}`)
+    if (!mfa.ok(req.claims) && rows.some(r => !r.own && hasSensitive(r))) {
+      throw new MfaRequired()
+    }
     const registrations = Object.fromEntries(rows.map(r => [r.id, openRegistration(vault, r)]))
     // every read of the encrypted parts is logged (#14): diet and allergies, and the answers to the event's questions
     const read = rows.filter(r => hasSensitive(r))
@@ -267,10 +281,14 @@ export default async function sensitive (app, { db, vault, authentik = null }) {
       throw new HttpError(400, 'Ungültige Anfrage.')
     }
     const doc = await db.asUser(req.claims, async tx => {
-      const [{ allowed }] = await tx`select exists (select 1 from public.persons p
-        where p.id = ${req.params.id} and (app.can(p.organization_id, 'persons.write') or app.can_act_for(p.id))) as allowed`
+      const [{ allowed, own }] = await tx`select exists (select 1 from public.persons p
+        where p.id = ${req.params.id} and (app.can(p.organization_id, 'persons.write') or app.can_act_for(p.id))) as allowed,
+        app.can_act_for(${req.params.id}::uuid) as own`
       if (!allowed) {
         throw new HttpError(403, 'Eine Datenauskunft gibt es für die eigene Familie und für die Mitgliederverwaltung.')
+      }
+      if (!own) {
+        mfa.need(req.claims)
       }
       return (await tx`select public.person_export(${req.params.id}::uuid) as doc`)[0].doc
     })

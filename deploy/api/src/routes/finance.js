@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HttpError, requirePermission } from '../errors.js'
+import { createMfa } from '../mfa.js'
 import { context, openObject, personRow } from '../vault.js'
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../sepa/sepa_build.py')
@@ -149,7 +150,7 @@ export function pickCreditor (creditors, accountId) {
   return { account: chosen.id, creditor: { name: chosen.creditor_name, iban: chosen.creditor_iban, bic: chosen.creditor_bic, creditor_id: chosen.creditor_id } }
 }
 
-export default async function finance (app, { db, vault, sepa = runSepa }) {
+export default async function finance (app, { db, vault, sepa = runSepa, mfa = createMfa({ required: false }) }) {
   app.get('/api/finance/bank-status', async req => {
     const org = req.query.org
     await requirePermission(db, req.claims, org, 'fees.read')
@@ -389,7 +390,9 @@ export default async function finance (app, { db, vault, sepa = runSepa }) {
     return { id: run.id, count: result.count, total, skipped }
   })
 
+  // the file holds the IBANs: only after a sign-in with a second factor (#117)
   app.get('/api/finance/sepa/:id/xml', async (req, reply) => {
+    mfa.need(req.claims)
     const [run] = await db.asUser(req.claims, tx => tx`
       select organization_id, collection_date, year, event_id, xml from public.sepa_runs where id = ${req.params.id}`)
     if (!run) {

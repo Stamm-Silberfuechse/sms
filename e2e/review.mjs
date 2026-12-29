@@ -2,7 +2,7 @@
 // Run: e2e/run.sh review [d|m]
 import fs from 'node:fs'
 import { chromium } from 'playwright'
-import { accounts, APP, AUTH } from './lib.mjs'
+import { accounts, APP, AUTH, nextCode } from './lib.mjs'
 
 fs.mkdirSync('/w/review', { recursive: true })
 const only = process.argv[2] // optional: d or m
@@ -23,6 +23,8 @@ for (const [tag, viewport] of [['d', { width: 1400, height: 900 }], ['m', { widt
   await page.locator('button[type=submit]').first().click()
   await page.locator('input[name=uidField]').waitFor({ state: 'detached', timeout: 20_000 })
   await page.locator('input[name=password]').fill(accounts.stafue.password)
+  await page.locator('button[type=submit]').first().click()
+  await page.locator('input[name=code]').fill(nextCode(accounts.stafue))
   await page.locator('button[type=submit]').first().click()
   await page.getByText('Willkommen beim').waitFor({ timeout: 30_000 })
 

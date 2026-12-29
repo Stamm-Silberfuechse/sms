@@ -16,6 +16,7 @@ PLAYWRIGHT=mcr.microsoft.com/playwright:v1.58.0-noble
 
 mkdir -p "$OUT"
 cp "$E2E"/*.mjs "$OUT"/
+rm -rf "$OUT/mfa"
 python3 "$E2E/accounts.py" create "$OUT/env.json" || exit 1
 
 # the playwright package once (the image only brings the browsers)
@@ -33,5 +34,5 @@ for spec in $specs; do
 done
 
 python3 "$E2E/accounts.py" cleanup
-rm -f "$OUT/env.json"
+rm -rf "$OUT/env.json" "$OUT/mfa"
 exit $status

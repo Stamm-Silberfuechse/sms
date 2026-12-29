@@ -4,6 +4,7 @@
 //   GET  /api/ledger/claims/:id/bank      {holder, iban}  (ledger.write; every read is logged)
 import { randomUUID } from 'node:crypto'
 import { HttpError, requirePermission } from '../errors.js'
+import { createMfa } from '../mfa.js'
 import { context } from '../vault.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -25,7 +26,7 @@ export function ibanValid (value) {
   return rest === 1
 }
 
-export default async function claims (app, { db, vault }) {
+export default async function claims (app, { db, vault, mfa = createMfa({ required: false }) }) {
   app.post('/api/ledger/claims', async (req, reply) => {
     if (!vault.configured) {
       throw new HttpError(503, 'Der Schlüssel für vertrauliche Daten fehlt auf dem Server (DATA_KEY).')
@@ -68,6 +69,7 @@ export default async function claims (app, { db, vault }) {
       throw new HttpError(404, 'Diese Auslage gibt es nicht, oder du darfst sie nicht sehen.')
     }
     await requirePermission(db, req.claims, c.organization_id, 'ledger.write')
+    mfa.need(req.claims)
     let bank
     try {
       bank = vault.open(c.bank_enc, context(c.organization_id, 'ledger-claim', id))

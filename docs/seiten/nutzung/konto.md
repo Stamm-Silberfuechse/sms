@@ -33,6 +33,8 @@ Unter **Mein Konto** findest du:
 
 - **Name, E-Mail, Passwort** und den **zweiten Faktor** (Authenticator-App, Wiederherstellungscodes). Vor Änderungen fragt die
   App noch einmal nach deinem Passwort. Sicherheitsschlüssel (WebAuthn) richtest du direkt bei Authentik ein.
+  **Gesundheits- und Bankdaten anderer** (als Leitung, Stammesführung, Kasse) siehst du nur, wenn du dich mit zweitem Faktor
+  angemeldet hast; deine eigenen und die deiner Familie auch ohne. Fehlt er, fragt die App danach: einrichten und neu anmelden.
 - **Für mich / Als Haushalt:** was du für dich und was du für deinen Haushalt siehst und bearbeitest.
 - **Benachrichtigungen:** Alles landet in deinem Benachrichtigungs-Center (Menü mit den drei Punkten oben rechts). Je Art (Aufgaben für dich, Rückmeldungen an
   dich, von der Verwaltung eingerichtet, Live-Feed, Ankündigungen) wählst du, ob es zusätzlich als Push und/oder als E-Mail kommt.

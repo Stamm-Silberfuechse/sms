@@ -47,6 +47,16 @@ Row-level security in Postgres decides every read and write of the app (see `dep
 - **Searching/filtering** on encrypted values happens in the browser after decryption (lists), never in SQL.
 - **Imports** (`sms-admin.py import`) encrypt health and bank values through the sms-api container before loading.
 
+### A second factor for others' data (Art. 32)
+
+Health and bank data of other people leave sms-api only when the sign-in had a second factor: Authentik writes `"mfa"` into the
+token's `amr` claim, and sms-api checks it (`deploy/api/src/mfa.js`). The own data and the own household's (`app.can_act_for`) stay
+open without one, so parents are not forced into a second factor. Without it, sms-api answers 403 with `code: mfa_required` and the
+app offers to set one up (Mein Konto) or to sign in again (`prompt=login`). Covered: `/api/sensitive/*` (persons, writing them,
+registrations, a person's Datenauskunft), the Fahrtenmappe and its incidents, the bank details of a claim, the SEPA file; the bank
+import compares members' IBANs only then. `platform.authentik.require_mfa: false` in `sms.config.yaml` (then `sms-admin.py provision`)
+switches it off.
+
 ### The key
 
 - `generate-env.py` creates `DATA_KEY`. **Keep a copy outside the server** (password manager of the board): without it
