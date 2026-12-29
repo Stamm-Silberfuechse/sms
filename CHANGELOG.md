@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Mail-Einstellungen: Name und Adresse der Absender stehen jetzt in denselben Spalten wie die übrigen Felder, der Entfernen-Knopf sitzt im Adressfeld. Auf dem Handy trennt eine Linie die Paare. (#124)
+
 - Protokoll: „Auf allen Geräten abmelden“ in Mein Konto steht jetzt im Protokoll (wer, wann, wie viele Sitzungen). (#123)
 
 - Datenschutz: Auf der Mitgliedsseite löscht ein Papierkorb in der Karte „Gesundheit“ alle Gesundheitsangaben einer Person auf einmal, zum Beispiel nach einem Widerruf der Einwilligung. Die Notfallkontakte bleiben; im Protokoll steht „Gesundheitsangaben gelöscht“ ohne die Werte. (#122)
