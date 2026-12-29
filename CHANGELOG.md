@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Mail-Einstellungen: Name und Adresse der Absender stehen jetzt in denselben Spalten wie die übrigen Felder, der Entfernen-Knopf sitzt im Adressfeld. Auf dem Handy trennt eine Linie die Paare. (#124)
+
 - Datenschutz: Auf der Mitgliedsseite löscht ein Papierkorb in der Karte „Gesundheit“ alle Gesundheitsangaben einer Person auf einmal, zum Beispiel nach einem Widerruf der Einwilligung. Die Notfallkontakte bleiben; im Protokoll steht „Gesundheitsangaben gelöscht“ ohne die Werte. (#122)
 
 - Sicherheit: Gesundheits- und Bankdaten anderer Personen gibt es nur noch nach einer Anmeldung mit zweitem Faktor (zum Beispiel Authenticator-App); die eigenen und die der eigenen Familie bleiben ohne sichtbar. Fehlt er, bietet die App an, ihn unter Mein Konto einzurichten oder sich neu anzumelden. Betrifft auch Fahrtenmappe, Bankverbindung von Auslagen und SEPA-Datei. (#117)

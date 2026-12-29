@@ -32,18 +32,31 @@
         Der Mailserver muss das Senden mit diesen Adressen erlauben.
       </div>
 
-      <div v-for="(s, i) in senders" :key="i" class="full sender">
-        <v-text-field v-model="s.name" label="Name" :rules="[required]" />
-        <v-text-field v-model="s.address" label="Adresse" :rules="[required, email]" type="email" />
+      <!-- in the columns of the form; on phones a line keeps the pairs apart (#124) -->
+      <template v-for="(s, i) in senders" :key="i">
+        <v-divider v-if="i > 0" class="full d-sm-none" />
 
-        <v-btn
-          aria-label="Absendeadresse entfernen"
-          :disabled="senders.length === 1"
-          icon="mdi-close"
-          variant="text"
-          @click="senders.splice(i, 1)"
-        />
-      </div>
+        <v-text-field v-model="s.name" data-test="sender-name" label="Name" :rules="[required]" />
+
+        <v-text-field
+          v-model="s.address"
+          data-test="sender-address"
+          label="Adresse"
+          :rules="[required, email]"
+          type="email"
+        >
+          <template v-if="senders.length > 1" #append-inner>
+            <v-btn
+              aria-label="Absendeadresse entfernen"
+              density="compact"
+              icon="mdi-close"
+              size="small"
+              variant="text"
+              @click="senders.splice(i, 1)"
+            />
+          </template>
+        </v-text-field>
+      </template>
 
       <div class="full">
         <v-btn prepend-icon="mdi-plus" size="small" variant="text" @click="senders.push({ key: '', name: '', address: '' })">Absendeadresse</v-btn>
@@ -291,22 +304,3 @@
 
   onMounted(load)
 </script>
-
-<style scoped>
-.sender {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
-  gap: 8px;
-  align-items: start;
-}
-
-@media (max-width: 599px) {
-  .sender {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .sender > :nth-child(2) {
-    grid-row: 2;
-  }
-}
-</style>
