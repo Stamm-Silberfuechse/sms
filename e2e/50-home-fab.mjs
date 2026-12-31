@@ -19,6 +19,13 @@ check(await page.locator('[data-test=portal-links]').count() === 0, 'no empty Li
 check(await page.getByRole('button', { name: 'Ankündigung', exact: true }).count() === 0, 'no announcement button in the overview')
 
 console.log('2. The menu on a computer')
+{
+  // #137: in the corner, the same distance to the bottom as to the right
+  const b = await page.locator('[data-test=home-fab]').boundingBox()
+  const right = 1280 - b.x - b.width
+  const bottom = 900 - b.y - b.height
+  check(right === 24 && bottom === 24, 'the button sits in the bottom right corner (24 px to both edges)', `right ${right}, bottom ${bottom}`)
+}
 await page.locator('[data-test=home-fab]').click()
 for (const t of ['fab-announcement-new', 'fab-announcements', 'fab-links']) {
   check(await page.locator(`[data-test=${t}]`).count() === 1, `the menu offers ${t}`)
@@ -44,6 +51,12 @@ check(true, 'now the card is there')
 console.log('3. The bottom sheet on a phone')
 await page.setViewportSize({ width: 390, height: 844 })
 await page.goto(APP + '/')
+{
+  const b = await page.locator('[data-test=home-fab]').boundingBox()
+  const right = 390 - b.x - b.width
+  const bottom = 844 - b.y - b.height
+  check(right === 16 && bottom === 16, 'on a phone 16 px to both edges', `right ${right}, bottom ${bottom}`)
+}
 await page.locator('[data-test=home-fab]').click()
 await page.locator('[data-test=fab-links]').waitFor()
 check(await page.locator('.v-bottom-sheet [data-test=fab-links], .v-overlay--active [data-test=fab-links]').count() === 1, 'a phone gets a bottom sheet')
