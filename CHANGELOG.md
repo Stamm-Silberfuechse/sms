@@ -1,6 +1,8 @@
 # Änderungen
 
-## Unveröffentlicht · Plus-Button in der Ecke
+## Unveröffentlicht
+
+## 2026.12.31+3 – 31.12.2026 · Plus-Button in der Ecke
 
 - Startseite: Der Plus-Button sitzt jetzt ganz unten rechts in der Ecke, unten mit demselben Abstand wie rechts. (#137)
 
