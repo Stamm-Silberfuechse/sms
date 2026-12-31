@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## Unveröffentlicht · Plus-Button in der Ecke
 
 - Startseite: Der Plus-Button sitzt jetzt ganz unten rechts in der Ecke, unten mit demselben Abstand wie rechts. (#137)
 
