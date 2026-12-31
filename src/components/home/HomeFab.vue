@@ -92,11 +92,19 @@
 </script>
 
 <style scoped>
-/* fixed bottom right, above the cards (and above the phone's system bar) */
+/* fixed in the bottom right corner, the same distance to both edges (Material: 24 px, 16 px on phones), above the cards and
+   above the phone's system bar (#137: it sat 72 px high, above the floating feedback button that #106 removed) */
 .home-fab {
-  bottom: calc(72px + env(safe-area-inset-bottom));
+  bottom: calc(24px + env(safe-area-inset-bottom));
   position: fixed;
   right: 24px;
   z-index: 1000;
+}
+
+@media (max-width: 959.98px) {
+  .home-fab {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    right: 16px;
+  }
 }
 </style>
